@@ -30,11 +30,17 @@ import {
   Ruler,
   Box,
   Cpu,
-  Pencil
+  Pencil,
+  AlertTriangle
 } from 'lucide-react';
 
 import { RouteResult, formatDistance, formatDuration } from '../services/routingService';
 import { MUNICIPALITIES_DATA, MunicipalityBoundary } from '../data/municipalitiesBoundaries';
+import {
+  isPointInSelectedMunicipality,
+  isRouteInSelectedMunicipality,
+  isNapInSelectedMunicipality
+} from '../utils/municipalityFilter';
 import { StreetViewModal } from './StreetViewModal';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -102,6 +108,9 @@ interface GponMapProps {
   onFinishDrawingRoute?: () => void;
   onCancelDrawingRoute?: () => void;
   onOpenOltModal?: () => void;
+  selectedMunicipality?: string;
+  onSelectMunicipality?: (key: string) => void;
+  onRequestViewAllInfra?: () => void;
 }
 
 
@@ -517,7 +526,10 @@ export const GponMap: React.FC<GponMapProps> = ({
   onClearRoutePoints,
   onFinishDrawingRoute,
   onCancelDrawingRoute,
-  onOpenOltModal
+  onOpenOltModal,
+  selectedMunicipality: controlledMunicipality,
+  onSelectMunicipality: onSelectMunicipalityProp,
+  onRequestViewAllInfra
 }) => {
   const { t } = useLanguage();
 
@@ -527,39 +539,58 @@ export const GponMap: React.FC<GponMapProps> = ({
     return window.innerWidth < 768 || (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
   }, []);
 
-  // Centro por defecto: Región Ixtlahuaca - Jiquipilco
+  // Centro por defecto: Vista regional de los municipios
   const defaultCenter: [number, number] = useMemo(() => {
-    return [19.6450, -99.8200];
+    return [19.7000, -99.9300];
   }, []);
 
   const [targetFocus, setTargetFocus] = useState<[number, number] | null>(null);
-  const [targetZoom, setTargetZoom] = useState<number>(12);
-  // Municipio seleccionado para navegación y delimitación de contorno oficial
-  const [selectedMunicipality, setSelectedMunicipality] = useState<string>('');
-  const [highlightedBoundary, setHighlightedBoundary] = useState<MunicipalityBoundary | null>(null);
+  const [targetZoom, setTargetZoom] = useState<number>(10);
+  // Municipio seleccionado para filtrado de infraestructura y delimitación de contorno oficial
+  const [internalMunicipality, setInternalMunicipality] = useState<string>('');
+  const activeMunicipality = controlledMunicipality !== undefined ? controlledMunicipality : internalMunicipality;
+
+  const highlightedBoundary = useMemo<MunicipalityBoundary | null>(() => {
+    if (!activeMunicipality || activeMunicipality === 'all' || activeMunicipality === 'red-completa') {
+      return null;
+    }
+    return MUNICIPALITIES_DATA.find((m) => m.key === activeMunicipality) || null;
+  }, [activeMunicipality]);
+
+  useEffect(() => {
+    if (!activeMunicipality) {
+      setTargetFocus(defaultCenter);
+      setTargetZoom(10);
+      return;
+    }
+    if (activeMunicipality === 'all' || activeMunicipality === 'red-completa') {
+      setTargetFocus([19.7300, -99.9200]);
+      setTargetZoom(10);
+      return;
+    }
+    const muni = MUNICIPALITIES_DATA.find((m) => m.key === activeMunicipality);
+    if (muni) {
+      setTargetFocus(muni.center);
+      setTargetZoom(muni.zoom);
+    }
+  }, [activeMunicipality, defaultCenter]);
 
   const handleSelectMunicipality = (key: string) => {
-    setSelectedMunicipality(key);
-    if (!key) {
-      setHighlightedBoundary(null);
-      return;
+    if (key === 'red-completa' || key === 'all') {
+      if (onRequestViewAllInfra) {
+        onRequestViewAllInfra();
+        return;
+      }
     }
-    if (key === 'red-completa') {
-      setTargetFocus([19.7500, -99.9200]);
-      setTargetZoom(10);
-      setHighlightedBoundary(null);
-      return;
+    if (onSelectMunicipalityProp) {
+      onSelectMunicipalityProp(key);
+    } else {
+      setInternalMunicipality(key);
     }
-    const muni = MUNICIPALITIES_DATA.find((m) => m.key === key);
-    if (!muni) return;
-    setTargetFocus(muni.center);
-    setTargetZoom(muni.zoom);
-    setHighlightedBoundary(muni);
   };
 
   const handleClearMunicipality = () => {
-    setSelectedMunicipality('');
-    setHighlightedBoundary(null);
+    handleSelectMunicipality('');
   };
 
 
@@ -752,8 +783,9 @@ export const GponMap: React.FC<GponMapProps> = ({
     });
   };
 
-  // Combinar rutas KMZ completas con rutas de la base central y personalizadas (Filtrando eliminadas)
+  // Combinar rutas KMZ completas con rutas de la base central y personalizadas (Filtrando eliminadas y por municipio)
   const allRoutes = useMemo(() => {
+    if (!activeMunicipality) return [];
     const routeMap: Record<string, FiberRoute> = {};
     troncalIxtJocRoutes.forEach((tr) => { routeMap[tr.id_ruta] = tr; });
     mockFiberRoutes.forEach((sr) => { routeMap[sr.id_ruta] = sr; });
@@ -761,26 +793,31 @@ export const GponMap: React.FC<GponMapProps> = ({
     return Object.values(routeMap).filter((r) => {
       if (!r?.id_ruta || !Array.isArray(deletedRouteIds) || deletedRouteIds.includes(r.id_ruta)) return false;
       if (!r.coordenadas || !Array.isArray(r.coordenadas) || r.coordenadas.length < 2) return false;
-      return r.coordenadas.every(
+      const validCoords = r.coordenadas.every(
         (pt) => Array.isArray(pt) && pt.length >= 2 && typeof pt[0] === 'number' && !isNaN(pt[0]) && typeof pt[1] === 'number' && !isNaN(pt[1])
       );
+      if (!validCoords) return false;
+      return isRouteInSelectedMunicipality(r, activeMunicipality);
     });
-  }, [fiberRoutes, deletedRouteIds]);
+  }, [fiberRoutes, deletedRouteIds, activeMunicipality]);
 
-  // Combinar empalmes KMZ con empalmes de la base central (Filtrando eliminadas)
+  // Combinar empalmes KMZ con empalmes de la base central (Filtrando eliminadas y por municipio)
   const allEmpalmes = useMemo(() => {
+    if (!activeMunicipality) return [];
     const empalmeMap: Record<string, EmpalmeClosure> = {};
     troncalMufas.forEach((tm) => { empalmeMap[tm.id_empalme] = tm; });
     (empalmes || []).forEach((em) => { empalmeMap[em.id_empalme] = em; });
     return Object.values(empalmeMap).filter((m) => {
       if (!m?.id_empalme || !Array.isArray(deletedMufaIds) || deletedMufaIds.includes(m.id_empalme)) return false;
       if (!m.coordenadas_gps || typeof m.coordenadas_gps.lat !== 'number' || typeof m.coordenadas_gps.lng !== 'number') return false;
-      return !isNaN(m.coordenadas_gps.lat) && !isNaN(m.coordenadas_gps.lng);
+      if (isNaN(m.coordenadas_gps.lat) || isNaN(m.coordenadas_gps.lng)) return false;
+      return isPointInSelectedMunicipality(m.coordenadas_gps.lat, m.coordenadas_gps.lng, activeMunicipality);
     });
-  }, [empalmes, deletedMufaIds]);
+  }, [empalmes, deletedMufaIds, activeMunicipality]);
 
-  // Combinar postes propuestos (KMZ + personalizados de la base central)
+  // Combinar postes propuestos (KMZ + personalizados de la base central, filtrados por municipio)
   const allPostesPropuestos = useMemo(() => {
+    if (!activeMunicipality) return [];
     const posteMap: Record<string, PosteInfraestructura> = {};
     postesPropuestos.forEach((p) => { posteMap[p.id_poste] = p; });
     (customPostes || []).forEach((cp) => {
@@ -793,12 +830,14 @@ export const GponMap: React.FC<GponMapProps> = ({
     return Object.values(posteMap).filter((p) => {
       if (!p?.id_poste || !Array.isArray(deletedPosteIds) || deletedPosteIds.includes(p.id_poste)) return false;
       if (!p.coordenadas_gps || typeof p.coordenadas_gps.lat !== 'number' || typeof p.coordenadas_gps.lng !== 'number') return false;
-      return !isNaN(p.coordenadas_gps.lat) && !isNaN(p.coordenadas_gps.lng);
+      if (isNaN(p.coordenadas_gps.lat) || isNaN(p.coordenadas_gps.lng)) return false;
+      return isPointInSelectedMunicipality(p.coordenadas_gps.lat, p.coordenadas_gps.lng, activeMunicipality);
     });
-  }, [postesPropuestos, customPostes, deletedPosteIds]);
+  }, [postesPropuestos, customPostes, deletedPosteIds, activeMunicipality]);
 
-  // Combinar postes CFE (KMZ + personalizados de la base central)
+  // Combinar postes CFE (KMZ + personalizados de la base central, filtrados por municipio)
   const allPostesCfe = useMemo(() => {
+    if (!activeMunicipality) return [];
     const posteMap: Record<string, PosteInfraestructura> = {};
     postesCfe.forEach((p) => { posteMap[p.id_poste] = p; });
     (customPostes || []).forEach((cp) => {
@@ -811,71 +850,62 @@ export const GponMap: React.FC<GponMapProps> = ({
     return Object.values(posteMap).filter((p) => {
       if (!p?.id_poste || !Array.isArray(deletedPosteIds) || deletedPosteIds.includes(p.id_poste)) return false;
       if (!p.coordenadas_gps || typeof p.coordenadas_gps.lat !== 'number' || typeof p.coordenadas_gps.lng !== 'number') return false;
-      return !isNaN(p.coordenadas_gps.lat) && !isNaN(p.coordenadas_gps.lng);
+      if (isNaN(p.coordenadas_gps.lat) || isNaN(p.coordenadas_gps.lng)) return false;
+      return isPointInSelectedMunicipality(p.coordenadas_gps.lat, p.coordenadas_gps.lng, activeMunicipality);
     });
-  }, [postesCfe, customPostes, deletedPosteIds]);
+  }, [postesCfe, customPostes, deletedPosteIds, activeMunicipality]);
 
-  // Combinar gasas KMZ con gasas personalizadas creadas por el usuario (Filtrando eliminadas)
+  // Combinar gasas KMZ con gasas personalizadas creadas por el usuario (Filtrando eliminadas y por municipio)
   const allGasas = useMemo(() => {
+    if (!activeMunicipality) return [];
     const gasaMap: Record<string, GasaReserva> = {};
     (gasas || troncalGasas || []).forEach((g) => { gasaMap[g.id_gasa] = g; });
     (customGasas || []).forEach((cg) => { gasaMap[cg.id_gasa] = cg; });
     return Object.values(gasaMap).filter((g) => {
       if (!g?.id_gasa || !Array.isArray(deletedGasaIds) || deletedGasaIds.includes(g.id_gasa)) return false;
       if (!g.coordenadas_gps || typeof g.coordenadas_gps.lat !== 'number' || typeof g.coordenadas_gps.lng !== 'number') return false;
-      return !isNaN(g.coordenadas_gps.lat) && !isNaN(g.coordenadas_gps.lng);
+      if (isNaN(g.coordenadas_gps.lat) || isNaN(g.coordenadas_gps.lng)) return false;
+      return isPointInSelectedMunicipality(g.coordenadas_gps.lat, g.coordenadas_gps.lng, activeMunicipality);
     });
-  }, [gasas, customGasas, deletedGasaIds]);
+  }, [gasas, customGasas, deletedGasaIds, activeMunicipality]);
 
   // Virtualización por Vista (Viewport Culling & LOD Ultra-Optimizado):
   // A nivel regional y de carretera los postes y gasas se ocultan para mantener el mapa fluido a 60 FPS sin saturación ni tirones.
   const visiblePostesPropuestos = useMemo(() => {
-    if (!showPostesPropuestos) return [];
+    if (!showPostesPropuestos || !activeMunicipality) return [];
     const minZoom = isMobile ? 15 : 14;
     if (currentZoom < minZoom || !bufferedBounds) {
       return [];
     }
 
-    const customProps = (customPostes || []).filter((p) => p.tipo !== 'poste_cfe');
-    const customInView = customProps.filter((p) =>
-      bufferedBounds.contains([p.coordenadas_gps.lat, p.coordenadas_gps.lng])
-    );
-
-    const kmzInView = postesPropuestos.filter((p) =>
+    const inView = allPostesPropuestos.filter((p) =>
       bufferedBounds.contains([p.coordenadas_gps.lat, p.coordenadas_gps.lng])
     );
 
     const budget = isMobile ? 25 : 50;
-    const combined = [...customInView, ...kmzInView];
-    return combined.slice(0, budget);
-  }, [showPostesPropuestos, customPostes, postesPropuestos, bufferedBounds, currentZoom, isMobile]);
+    return inView.slice(0, budget);
+  }, [showPostesPropuestos, activeMunicipality, allPostesPropuestos, bufferedBounds, currentZoom, isMobile]);
 
   const visiblePostesCfe = useMemo(() => {
-    if (!showPostesCfe) return [];
+    if (!showPostesCfe || !activeMunicipality) return [];
     // Nivel calle (zoom 15+) para postes CFE masivos (evita colapsar CPU y encimamiento en carreteras)
     const minZoom = 15;
     if (currentZoom < minZoom || !bufferedBounds) {
       return [];
     }
 
-    const customCfe = (customPostes || []).filter((p) => p.tipo === 'poste_cfe');
-    const customInView = customCfe.filter((p) =>
-      bufferedBounds.contains([p.coordenadas_gps.lat, p.coordenadas_gps.lng])
-    );
-
-    const kmzInView = postesCfe.filter((p) =>
+    const inView = allPostesCfe.filter((p) =>
       bufferedBounds.contains([p.coordenadas_gps.lat, p.coordenadas_gps.lng])
     );
 
     // Presupuesto estricto consolidado para garantizar 60 FPS fluidos en cualquier laptop o teléfono
     const budget = isMobile ? 30 : 60;
-    const combined = [...customInView, ...kmzInView];
-    return combined.slice(0, budget);
-  }, [showPostesCfe, customPostes, postesCfe, bufferedBounds, currentZoom, isMobile]);
+    return inView.slice(0, budget);
+  }, [showPostesCfe, activeMunicipality, allPostesCfe, bufferedBounds, currentZoom, isMobile]);
 
   // Virtualización de Gasas por Nivel de Detalle (LOD):
   const visibleGasas = useMemo(() => {
-    if (!showGasas) return [];
+    if (!showGasas || !activeMunicipality) return [];
     const minZoom = isMobile ? 15 : 14;
     if (currentZoom < minZoom || !bufferedBounds) {
       return [];
@@ -885,18 +915,19 @@ export const GponMap: React.FC<GponMapProps> = ({
     );
     const budget = isMobile ? 20 : 40;
     return inView.slice(0, budget);
-  }, [showGasas, allGasas, bufferedBounds, currentZoom, isMobile]);
+  }, [showGasas, activeMunicipality, allGasas, bufferedBounds, currentZoom, isMobile]);
 
   // Cajas NAP con renderizado selectivo para evitar bloqueos en dispositivos móviles:
   const visibleNaps = useMemo(() => {
-    if (!showNaps) return [];
-    if (!bufferedBounds || !bufferedBounds.isValid() || currentZoom < 13) return naps;
-    return naps.filter((nap) => {
+    if (!showNaps || !activeMunicipality) return [];
+    const scopedNaps = naps.filter((nap) => isNapInSelectedMunicipality(nap, activeMunicipality));
+    if (!bufferedBounds || !bufferedBounds.isValid() || currentZoom < 13) return scopedNaps;
+    return scopedNaps.filter((nap) => {
       if (!nap.coordenadas_gps) return false;
       if (selectedNap?.id_nap === nap.id_nap) return true;
       return bufferedBounds.contains([nap.coordenadas_gps.lat, nap.coordenadas_gps.lng]);
     });
-  }, [showNaps, naps, bufferedBounds, currentZoom, selectedNap?.id_nap]);
+  }, [showNaps, activeMunicipality, naps, bufferedBounds, currentZoom, selectedNap?.id_nap]);
 
   // Total de kilómetros y ML calculados
   const totalNetworkDistance = useMemo(() => {
@@ -1317,12 +1348,12 @@ export const GponMap: React.FC<GponMapProps> = ({
 
               <div className="relative">
                 <select
-                  value={selectedMunicipality}
+                  value={activeMunicipality === 'all' ? 'red-completa' : activeMunicipality}
                   onChange={(e) => handleSelectMunicipality(e.target.value)}
                   className="w-full text-xs bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-lg px-2.5 py-1.5 pr-8 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium cursor-pointer shadow-xs transition-all appearance-none"
                 >
-                  <option value="">Selecciona un municipio...</option>
-                  <option value="red-completa">Vista General (Toda la Red)</option>
+                  <option value="">{t('map.selectMunicipality')}...</option>
+                  <option value="red-completa">{t('map.viewAllInfrastructure')}</option>
                   {MUNICIPALITIES_DATA.map((m) => (
                     <option key={m.key} value={m.key}>
                       {m.name}
@@ -1419,6 +1450,33 @@ export const GponMap: React.FC<GponMapProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Banner flotante cuando no hay municipio seleccionado */}
+      {!activeMunicipality && !isDrawingRoute && !placementMode && (
+        <div className="absolute bottom-14 sm:bottom-5 left-1/2 -translate-x-1/2 z-[500] bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-sky-300 dark:border-sky-800 px-3.5 sm:px-4 py-2.5 rounded-2xl shadow-xl flex flex-col sm:flex-row items-center gap-2 sm:gap-3 w-[92%] sm:w-auto max-w-xl animate-fadeIn pointer-events-auto">
+          <div className="flex items-center gap-2 text-center sm:text-left">
+            <MapPin className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 hidden sm:block" />
+            <div>
+              <p className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                {t('map.selectMunicipalityPrompt')}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                {t('map.clickPolygonHint')}
+              </p>
+            </div>
+          </div>
+          {onRequestViewAllInfra && (
+            <button
+              type="button"
+              onClick={onRequestViewAllInfra}
+              className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[11px] font-bold transition-colors cursor-pointer shrink-0 w-full sm:w-auto"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>{t('map.viewAllInfrastructure')}</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -1828,7 +1886,7 @@ export const GponMap: React.FC<GponMapProps> = ({
         )}
 
         {/* 9. Marcador del ODF Central en Cabecera */}
-        {odf && odf.coordenadas_gps && (
+        {activeMunicipality && odf && odf.coordenadas_gps && isPointInSelectedMunicipality(odf.coordenadas_gps.lat, odf.coordenadas_gps.lng, activeMunicipality) && (
           <Marker
             position={[odf.coordenadas_gps.lat, odf.coordenadas_gps.lng]}
             icon={odfIcon}
@@ -2083,6 +2141,36 @@ export const GponMap: React.FC<GponMapProps> = ({
                 interactive: false
               }}
             />
+          </LayerGroup>
+        )}
+
+        {/* Polígonos interactivos de todos los municipios cuando no hay ninguno seleccionado */}
+        {!activeMunicipality && (
+          <LayerGroup key="all-municipalities-picker">
+            {MUNICIPALITIES_DATA.map((muni) => (
+              <Polygon
+                key={muni.key}
+                positions={muni.coordinates as any}
+                eventHandlers={{
+                  click: () => handleSelectMunicipality(muni.key)
+                }}
+                pathOptions={{
+                  color: '#0ea5e9',
+                  weight: 2,
+                  opacity: 0.85,
+                  dashArray: '6, 5',
+                  fillColor: '#0284c7',
+                  fillOpacity: 0.14
+                }}
+              >
+                <Tooltip sticky>
+                  <div className="text-xs font-sans">
+                    <strong className="block text-slate-900">{muni.name}</strong>
+                    <span className="text-[11px] text-sky-600 font-semibold">{muni.description}</span>
+                  </div>
+                </Tooltip>
+              </Polygon>
+            ))}
           </LayerGroup>
         )}
 

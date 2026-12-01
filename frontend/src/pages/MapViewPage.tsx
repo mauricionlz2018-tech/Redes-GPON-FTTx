@@ -46,8 +46,11 @@ import {
   ChevronRight,
   ChevronLeft,
   Cpu,
-  Server
+  Server,
+  AlertTriangle
 } from 'lucide-react';
+import { MUNICIPALITIES_DATA } from '../data/municipalitiesBoundaries';
+import { isNapInSelectedMunicipality, resolveMunicipalityKeyForPoint } from '../utils/municipalityFilter';
 
 import {
   mockNaps,
@@ -91,10 +94,9 @@ export const MapViewPage: React.FC = () => {
     return unique.length > 0 ? unique : mockNaps;
   });
   const [odf, setOdf] = useState<OdfPanel | null>(mockOdf);
-  const [selectedNap, setSelectedNap] = useState<NapBox | null>(() => {
-    const cached = getCachedNapsSync();
-    return cached.length > 0 ? cached[0] : mockNaps[0];
-  });
+  const [selectedNap, setSelectedNap] = useState<NapBox | null>(null);
+  const [selectedMunicipality, setSelectedMunicipality] = useState<string>('');
+  const [isAllInfraWarningOpen, setIsAllInfraWarningOpen] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('todos');
   const [loading, setLoading] = useState(false);
@@ -1436,11 +1438,37 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
     }
   };
 
-  // Filtrado de NAPs en el listado
+  const handleSelectMunicipality = useCallback((key: string) => {
+    if (key === 'all' || key === 'red-completa') {
+      setIsAllInfraWarningOpen(true);
+      return;
+    }
+    setSelectedMunicipality(key);
+    if (!key) {
+      setSelectedNap(null);
+      setIsRouteActive(false);
+      setRouteResult(null);
+      return;
+    }
+    setSelectedNap((prev) => {
+      if (prev && isNapInSelectedMunicipality(prev, key)) return prev;
+      return null;
+    });
+  }, []);
+
+  // Filtrado de NAPs por municipio y búsqueda en el listado
   const filteredNaps = naps.filter((nap) => {
+    const trimmedSearch = searchTerm.trim().toLowerCase();
+    if (!selectedMunicipality) {
+      if (!trimmedSearch) return false;
+    } else if (selectedMunicipality !== 'all') {
+      if (!isNapInSelectedMunicipality(nap, selectedMunicipality)) return false;
+    }
+
     const matchSearch =
-      (nap?.identificador || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (nap?.zona || '').toLowerCase().includes(searchTerm.toLowerCase());
+      !trimmedSearch ||
+      (nap?.identificador || '').toLowerCase().includes(trimmedSearch) ||
+      (nap?.zona || '').toLowerCase().includes(trimmedSearch);
 
     if (!matchSearch) return false;
 
@@ -1579,6 +1607,59 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
               <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">{t('common.refresh')}</span><span className="sm:hidden truncate">Sync</span>
             </button>
+          </div>
+        </div>
+
+        {/* Selector de Municipio para Carga Optimizada sin Lag */}
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
+            <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+            <span>{t('map.municipalityFilterLabel')}</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-1 sm:pb-0 flex-1 no-scrollbar">
+            {MUNICIPALITIES_DATA.map((muni) => {
+              const isSelected = selectedMunicipality === muni.key;
+              return (
+                <button
+                  key={muni.key}
+                  type="button"
+                  onClick={() => handleSelectMunicipality(isSelected ? '' : muni.key)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition-all cursor-pointer shrink-0 whitespace-nowrap active:scale-95 ${
+                    isSelected
+                      ? 'bg-sky-600 text-white border-sky-600 shadow-xs font-bold'
+                      : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-sky-50 dark:hover:bg-sky-950/40 hover:border-sky-300 dark:hover:border-sky-700'
+                  }`}
+                >
+                  {muni.name}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => handleSelectMunicipality('all')}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold border transition-all cursor-pointer shrink-0 whitespace-nowrap active:scale-95 ${
+                selectedMunicipality === 'all'
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span>{selectedMunicipality === 'all' ? t('map.allInfrastructureActive') : t('map.viewAllInfrastructure')}</span>
+            </button>
+
+            {selectedMunicipality && (
+              <button
+                type="button"
+                onClick={() => handleSelectMunicipality('')}
+                className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 border border-transparent hover:border-red-200 dark:hover:border-red-800 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                title={t('map.clearMunicipality')}
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>{t('map.clearMunicipality')}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -2074,6 +2155,9 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
             onFinishDrawingRoute={handleFinishDrawingRoute}
             onCancelDrawingRoute={handleCancelDrawingRoute}
             onOpenOltModal={() => setIsOltModalOpen(true)}
+            selectedMunicipality={selectedMunicipality}
+            onSelectMunicipality={handleSelectMunicipality}
+            onRequestViewAllInfra={() => setIsAllInfraWarningOpen(true)}
           />
         </div>
 
@@ -2233,13 +2317,37 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
 
                 {/* Lista rápida de NAPs para acceso inmediato */}
                 <div className="pt-2 text-left space-y-2">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block uppercase tracking-wider">
-                    Cajas NAP Disponibles ({filteredNaps.length}):
-                  </span>
+                  {!selectedMunicipality && !searchTerm.trim() ? (
+                    <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-center space-y-2">
+                      <p className="text-xs text-sky-900 dark:text-sky-200 font-medium">
+                        {t('map.selectMunicipalityFirst')}
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-1.5">
+                        {MUNICIPALITIES_DATA.slice(0, 3).map((m) => (
+                          <button
+                            key={m.key}
+                            type="button"
+                            onClick={() => handleSelectMunicipality(m.key)}
+                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-600 hover:text-white transition-colors cursor-pointer"
+                          >
+                            {m.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block uppercase tracking-wider">
+                      {t('map.napBoxes')} ({filteredNaps.length}):
+                    </span>
+                  )}
                   {filteredNaps.map((n) => (
                     <button
                       key={n.id_nap}
                       onClick={() => {
+                        if (!selectedMunicipality && n.coordenadas_gps) {
+                          const muniKey = resolveMunicipalityKeyForPoint(n.coordenadas_gps.lat, n.coordenadas_gps.lng);
+                          if (muniKey) setSelectedMunicipality(muniKey);
+                        }
                         setSelectedNap(n);
                         if (isMapExpanded) {
                           setIsExpandedDrawerOpen(true);
@@ -2538,6 +2646,52 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
         }
         existingGasasCount={troncalGasas.length + customGasas.length}
       />
+
+      {/* Modal de Advertencia para Ver Toda la Infraestructura */}
+      {isAllInfraWarningOpen && (
+        <div className="fixed inset-0 z-[2000] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800/80 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+                  {t('map.allInfraWarningTitle')}
+                </h3>
+                <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                  {t('map.allInfraWarningSubtitle')}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80">
+              <p>{t('map.allInfraWarningBody')}</p>
+              <p className="font-semibold text-amber-800 dark:text-amber-300">{t('map.allInfraWarningRisks')}</p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsAllInfraWarningOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition-colors cursor-pointer"
+              >
+                {t('map.allInfraWarningCancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMunicipality('all');
+                  setIsAllInfraWarningOpen(false);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-sm transition-colors cursor-pointer"
+              >
+                {t('map.allInfraWarningAgree')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Vista Previa, Edición y Deduplicación para Importar KMZ / KML */}
       <KmzImportModal

@@ -155,7 +155,22 @@ export const pt = {
     "activateGps": "Ativar GPS",
     "gpsSearching": "Buscando GPS...",
     "updateGps": "Atualizar",
-    "turnOffGps": "Desativar GPS"
+    "turnOffGps": "Desativar GPS",
+    "municipalityFilterLabel": "Município:",
+    "selectMunicipalityPrompt": "Selecione um município para ver sua infraestrutura",
+    "selectMunicipalityDesc": "Escolha um município para carregar suas caixas NAP, rotas de fibra, emendas e postes sem sobrecarregar o dispositivo.",
+    "viewAllInfrastructure": "Ver toda a infraestrutura",
+    "allInfrastructureActive": "Toda a rede visível",
+    "clearMunicipality": "Limpar visualização",
+    "showingMunicipality": "Exibindo: {name}",
+    "allInfraWarningTitle": "Aviso de Desempenho",
+    "allInfraWarningSubtitle": "Carga completa de infraestrutura GPON",
+    "allInfraWarningBody": "Você está prestes a exibir toda a infraestrutura de todos os municípios ao mesmo tempo (mais de 1.000 elementos entre caixas NAP, troncos, emendas, reservas e postes).",
+    "allInfraWarningRisks": "Isso pode causar lentidão, travamentos no mapa ou problemas de memória em alguns celulares ou computadores. Se desejar continuar mesmo assim, confirme abaixo.",
+    "allInfraWarningAgree": "Estou de acordo",
+    "allInfraWarningCancel": "Cancelar",
+    "selectMunicipalityFirst": "Escolha um município acima ou no mapa para inspecionar suas caixas NAP.",
+    "clickPolygonHint": "Você também pode tocar em qualquer município no mapa"
   },
   "infra": {
     "pole": "Poste",

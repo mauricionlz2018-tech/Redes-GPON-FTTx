@@ -155,7 +155,22 @@ export const en = {
     "activateGps": "Activate GPS",
     "gpsSearching": "Searching GPS...",
     "updateGps": "Update",
-    "turnOffGps": "Turn off GPS"
+    "turnOffGps": "Turn off GPS",
+    "municipalityFilterLabel": "Municipality:",
+    "selectMunicipalityPrompt": "Select a municipality to view its infrastructure",
+    "selectMunicipalityDesc": "Choose a municipality to load its NAP boxes, fiber routes, closures, and poles without overloading your device.",
+    "viewAllInfrastructure": "View all infrastructure",
+    "allInfrastructureActive": "Full network visible",
+    "clearMunicipality": "Clear view",
+    "showingMunicipality": "Showing: {name}",
+    "allInfraWarningTitle": "Performance Warning",
+    "allInfraWarningSubtitle": "Full GPON infrastructure load",
+    "allInfraWarningBody": "You are about to display all infrastructure across every municipality at the same time (over 1,000 elements including NAP boxes, trunk routes, closures, slack loops, and poles).",
+    "allInfraWarningRisks": "This may cause slowness, map lag, or memory issues on some phones or computers. If you still want to proceed, confirm below.",
+    "allInfraWarningAgree": "I agree",
+    "allInfraWarningCancel": "Cancel",
+    "selectMunicipalityFirst": "Choose a municipality above or on the map to inspect its NAP boxes.",
+    "clickPolygonHint": "You can also tap any municipality on the map"
   },
   "infra": {
     "pole": "Pole",
