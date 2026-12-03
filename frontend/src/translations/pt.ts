@@ -133,6 +133,7 @@ export const pt = {
     "searchElement": "Buscar poste, emenda ou caixa NAP...",
     "resetView": "Redefinir Visualização",
     "networkLayers": "Camadas de Rede",
+    "layersShort": "Camadas",
     "outsidePlantLayers": "Camadas de Planta Externa",
     "satelliteHd": "Satélite HD",
     "streetsOsm": "Ruas (OSM)",

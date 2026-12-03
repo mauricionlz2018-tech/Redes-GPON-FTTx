@@ -133,6 +133,7 @@ export const es = {
     "searchElement": "Buscar poste, mufa o caja NAP...",
     "resetView": "Restablecer Vista",
     "networkLayers": "Capas de Red",
+    "layersShort": "Capas",
     "outsidePlantLayers": "Capas de Planta Externa",
     "satelliteHd": "Satélite HD",
     "streetsOsm": "Calles (OSM)",

@@ -133,6 +133,7 @@ export const en = {
     "searchElement": "Search pole, closure or NAP box...",
     "resetView": "Reset View",
     "networkLayers": "Network Layers",
+    "layersShort": "Layers",
     "outsidePlantLayers": "Outside Plant Layers",
     "satelliteHd": "HD Satellite",
     "streetsOsm": "Streets (OSM)",
