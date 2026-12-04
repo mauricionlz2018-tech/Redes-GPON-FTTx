@@ -111,6 +111,7 @@ interface GponMapProps {
   selectedMunicipality?: string;
   onSelectMunicipality?: (key: string) => void;
   onRequestViewAllInfra?: () => void;
+  isMapExpanded?: boolean;
 }
 
 
@@ -529,7 +530,8 @@ export const GponMap: React.FC<GponMapProps> = ({
   onOpenOltModal,
   selectedMunicipality: controlledMunicipality,
   onSelectMunicipality: onSelectMunicipalityProp,
-  onRequestViewAllInfra
+  onRequestViewAllInfra,
+  isMapExpanded = false
 }) => {
   const { t } = useLanguage();
 
@@ -1457,7 +1459,7 @@ export const GponMap: React.FC<GponMapProps> = ({
       )}
 
       {/* Aviso compacto y sin colisiones en pantallas medianas/grandes cuando no hay municipio seleccionado */}
-      {!activeMunicipality && !isMuniHintDismissed && !isDrawingRoute && !placementMode && !isLayersMenuOpen && (
+      {!activeMunicipality && !isMuniHintDismissed && !isDrawingRoute && !placementMode && !isLayersMenuOpen && !isMapExpanded && (
         <div className="hidden sm:flex absolute top-3 left-1/2 -translate-x-1/2 z-[400] bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-sky-300 dark:border-sky-800 px-3 py-1.5 rounded-full shadow-lg items-center gap-2 max-w-md animate-fadeIn pointer-events-auto">
           <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
           <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">

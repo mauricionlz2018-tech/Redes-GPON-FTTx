@@ -2158,6 +2158,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
             selectedMunicipality={selectedMunicipality}
             onSelectMunicipality={handleSelectMunicipality}
             onRequestViewAllInfra={() => setIsAllInfraWarningOpen(true)}
+            isMapExpanded={isMapExpanded}
           />
         </div>
 
@@ -2649,7 +2650,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
 
       {/* Modal de Advertencia para Ver Toda la Infraestructura */}
       {isAllInfraWarningOpen && (
-        <div className="fixed inset-0 z-[2000] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+        <div className="fixed inset-0 z-[10050] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800/80 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 flex items-center justify-center shrink-0">
