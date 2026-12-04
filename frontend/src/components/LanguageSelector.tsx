@@ -50,7 +50,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'n
         onClick={() => setIsOpen((prev) => !prev)}
         className={`flex items-center gap-1.5 rounded-lg border transition-all cursor-pointer font-semibold shadow-xs select-none ${
           variant === 'login'
-            ? 'px-3 py-1.5 text-xs bg-slate-800/90 hover:bg-slate-700/90 border-slate-700 text-slate-200'
+            ? 'px-3 py-1.5 text-xs bg-white/95 dark:bg-slate-800/90 hover:bg-slate-50 dark:hover:bg-slate-700/90 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm'
             : 'p-1.5 sm:px-2.5 sm:py-1 text-xs border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
         }`}
         title={t('nav.language')}

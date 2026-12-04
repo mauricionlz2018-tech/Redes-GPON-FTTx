@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Lock, Database, Check, X, Info, FileText } from 'lucide-react';
+import { ShieldCheck, Lock, Database, Check, X, Info, FileText, Bot, Scale } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 interface DataDisclaimerModalProps {
@@ -118,7 +118,7 @@ export const DataDisclaimerModal: React.FC<DataDisclaimerModalProps> = ({ isOpen
               </div>
             </div>
 
-            {/* Punto 3: Alcance técnico */}
+            {/* Punto 3: Alcance técnico y cartografía */}
             <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/80 flex items-start gap-3">
               <div className="p-2 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg flex-shrink-0">
                 <FileText className="w-4 h-4" />
@@ -129,6 +129,36 @@ export const DataDisclaimerModal: React.FC<DataDisclaimerModalProps> = ({ isOpen
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   {t('disclaimer.point3Desc')}
+                </p>
+              </div>
+            </div>
+
+            {/* Punto 4: Naturaleza del Asistente Virtual (tipo IA) */}
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/80 flex items-start gap-3">
+              <div className="p-2 bg-sky-500/10 text-sky-600 dark:text-sky-400 rounded-lg flex-shrink-0">
+                <Bot className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm mb-1">
+                  {t('disclaimer.point4Title')}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t('disclaimer.point4Desc')}
+                </p>
+              </div>
+            </div>
+
+            {/* Punto 5: Limitación de responsabilidad y referencias */}
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/80 flex items-start gap-3">
+              <div className="p-2 bg-slate-500/10 text-slate-600 dark:text-slate-300 rounded-lg flex-shrink-0">
+                <Scale className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm mb-1">
+                  {t('disclaimer.point5Title')}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t('disclaimer.point5Desc')}
                 </p>
               </div>
             </div>
