@@ -171,7 +171,17 @@ export const es = {
     "allInfraWarningAgree": "Estoy de acuerdo",
     "allInfraWarningCancel": "Cancelar",
     "selectMunicipalityFirst": "Elige un municipio arriba o en el mapa para inspeccionar sus cajas NAP.",
-    "clickPolygonHint": "También puedes tocar cualquier municipio en el mapa"
+    "clickPolygonHint": "También puedes tocar cualquier municipio en el mapa",
+    "selectNapCardTitle": "Selecciona una Caja NAP",
+    "selectNapCardDesc": "Haz clic en cualquier marcador del mapa o elige una caja de la lista para inspeccionar sus 16 puertos.",
+    "placePole": "Ubicar Poste:",
+    "placeClosure": "Ubicar Mufa:",
+    "placeSlack": "Ubicar Gasa:",
+    "placeNap": "Ubicar Caja NAP:",
+    "clickMapToPlace": "Haz clic sobre el mapa para colocar",
+    "traceTrunk": "Trazar Troncal:",
+    "undo": "Deshacer",
+    "save": "Guardar"
   },
   "infra": {
     "pole": "Poste",

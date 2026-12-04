@@ -171,7 +171,17 @@ export const en = {
     "allInfraWarningAgree": "I agree",
     "allInfraWarningCancel": "Cancel",
     "selectMunicipalityFirst": "Choose a municipality above or on the map to inspect its NAP boxes.",
-    "clickPolygonHint": "You can also tap any municipality on the map"
+    "clickPolygonHint": "You can also tap any municipality on the map",
+    "selectNapCardTitle": "Select a NAP Box",
+    "selectNapCardDesc": "Click any marker on the map or choose a box from the list to inspect its 16-port panel.",
+    "placePole": "Place Pole:",
+    "placeClosure": "Place Closure:",
+    "placeSlack": "Place Slack Loop:",
+    "placeNap": "Place NAP Box:",
+    "clickMapToPlace": "Click on the map to place",
+    "traceTrunk": "Trace Trunk:",
+    "undo": "Undo",
+    "save": "Save"
   },
   "infra": {
     "pole": "Pole",

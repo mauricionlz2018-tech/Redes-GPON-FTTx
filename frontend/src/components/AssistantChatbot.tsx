@@ -26,6 +26,7 @@ import {
   Info
 } from 'lucide-react';
 import { searchKnowledge, KnowledgeItem } from '../data/assistantKnowledgeBase';
+import { CHATBOT_UI, CATEGORY_LABELS, STEP_GUIDES_I18N } from '../data/assistantGuidesI18n';
 
 interface StepGuide {
   id: string;
@@ -286,7 +287,16 @@ interface ActiveViewDetail {
 
 export const AssistantChatbot: React.FC = () => {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const ui = CHATBOT_UI[language] || CHATBOT_UI.es;
+  const catLabels = CATEGORY_LABELS[language] || CATEGORY_LABELS.es;
+  const localizedGuides = useMemo(() => {
+    const dict = STEP_GUIDES_I18N[language] || STEP_GUIDES_I18N.es;
+    return STEP_GUIDES.map((g) => ({
+      ...g,
+      ...(dict[g.id] || {})
+    }));
+  }, [language]);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedGuide, setSelectedGuide] = useState<ActiveViewDetail | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -300,6 +310,10 @@ export const AssistantChatbot: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setSelectedGuide(null);
+  }, [language]);
+
+  useEffect(() => {
     if (chatBodyRef.current) {
       chatBodyRef.current.scrollTop = 0;
     }
@@ -307,14 +321,15 @@ export const AssistantChatbot: React.FC = () => {
 
   // Consulta de la base de conocimiento general cuando hay texto de búsqueda
   const kbSearchResult = useMemo(() => {
+    if (language !== 'es') return null;
     if (!searchQuery.trim() || searchQuery.trim().length < 3) return null;
     return searchKnowledge(searchQuery);
-  }, [searchQuery]);
+  }, [searchQuery, language]);
 
   // Filtrado de las guías paso a paso
   const filteredGuides = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return STEP_GUIDES.filter((guide) => {
+    return localizedGuides.filter((guide) => {
       const matchesCategory =
         activeCategory === 'todas' || guide.category === activeCategory;
 
@@ -328,12 +343,12 @@ export const AssistantChatbot: React.FC = () => {
 
       return titleMatch || descMatch || explMatch || stepsMatch;
     });
-  }, [searchQuery, activeCategory]);
+  }, [searchQuery, activeCategory, localizedGuides]);
 
   const handleSelectGuide = (guide: StepGuide) => {
     setSelectedGuide({
       title: guide.title,
-      categoryLabel: CATEGORY_TABS.find((c) => c.id === guide.category)?.label,
+      categoryLabel: catLabels[guide.category] || guide.category,
       explanation: guide.explanation,
       steps: guide.steps,
       tip: guide.tip,
@@ -346,7 +361,7 @@ export const AssistantChatbot: React.FC = () => {
   const handleSelectKnowledgeItem = (item: KnowledgeItem) => {
     setSelectedGuide({
       title: item.title,
-      categoryLabel: 'Conocimiento Técnico',
+      categoryLabel: ui.techKnowledgeBadge,
       explanation: item.shortAnswer,
       steps: item.detailedSteps || [],
       tip: item.tips && item.tips.length > 0 ? item.tips.join(' ') : undefined,
@@ -415,7 +430,7 @@ export const AssistantChatbot: React.FC = () => {
                 <button
                   onClick={handleBackToMenu}
                   className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
-                  title="Volver al menú de opciones"
+                  title={ui.backToMenu}
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -423,7 +438,7 @@ export const AssistantChatbot: React.FC = () => {
               <button
                 onClick={() => setIsOpen(false)}
                 className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
-                title="Cerrar asistente"
+                title={ui.closeAssistant}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -439,14 +454,14 @@ export const AssistantChatbot: React.FC = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar por postes, municipios, presupuesto, clientes..."
+                  placeholder={ui.searchPlaceholder}
                   className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors"
                 />
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
-                    title="Limpiar búsqueda"
+                    title={ui.clearSearch}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -467,7 +482,7 @@ export const AssistantChatbot: React.FC = () => {
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                       }`}
                     >
-                      {cat.label}
+                      {catLabels[cat.id]}
                     </button>
                   );
                 })}
@@ -486,7 +501,7 @@ export const AssistantChatbot: React.FC = () => {
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 hover:underline cursor-pointer transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Volver a la lista de temas</span>
+                  <span>{ui.backToList}</span>
                 </button>
 
                 {/* Tarjeta de Detalle */}
@@ -516,7 +531,7 @@ export const AssistantChatbot: React.FC = () => {
                   {selectedGuide.steps && selectedGuide.steps.length > 0 && (
                     <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 block">
-                        Procedimiento Paso a Paso:
+                        {ui.stepByStepTitle}
                       </span>
                       <div className="space-y-2">
                         {selectedGuide.steps.map((step, idx) => (
@@ -539,7 +554,7 @@ export const AssistantChatbot: React.FC = () => {
                     <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 flex items-start gap-2.5 text-xs text-sky-900 dark:text-sky-200">
                       <AlertCircle className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
                       <div className="leading-relaxed">
-                        <strong className="font-semibold">Recomendación técnica: </strong>
+                        <strong className="font-semibold">{ui.technicalTip}</strong>
                         <span>{selectedGuide.tip}</span>
                       </div>
                     </div>
@@ -552,7 +567,7 @@ export const AssistantChatbot: React.FC = () => {
                     onClick={handleBackToMenu}
                     className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
                   >
-                    Ver todas las guías y temas
+                    {ui.viewAllGuides}
                   </button>
                 </div>
               </div>
@@ -564,10 +579,10 @@ export const AssistantChatbot: React.FC = () => {
                   <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-xs">
                     <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-xs">
                       <Sparkles className="w-4 h-4 text-sky-500" />
-                      <span>Bienvenido, {user?.nombre_completo.split(' ')[0] || 'Compañero'}</span>
+                      <span>{ui.welcomePrefix} {user?.nombre_completo.split(' ')[0] || ui.welcomeFallbackName}</span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                      Selecciona una tarea o tema técnico para consultar el procedimiento detallado:
+                      {ui.welcomeDesc}
                     </p>
                   </div>
                 )}
@@ -577,7 +592,7 @@ export const AssistantChatbot: React.FC = () => {
                   <div className="bg-gradient-to-br from-sky-500/10 via-sky-500/5 to-transparent border border-sky-300/60 dark:border-sky-700/60 rounded-xl p-3.5 shadow-xs space-y-2">
                     <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300 text-xs font-bold">
                       <Info className="w-4 h-4 shrink-0" />
-                      <span>Respuesta Técnica Directa</span>
+                      <span>{ui.directTechAnswer}</span>
                     </div>
                     <h5 className="font-semibold text-xs text-slate-900 dark:text-white leading-snug">
                       {kbSearchResult.item.title}
@@ -589,7 +604,7 @@ export const AssistantChatbot: React.FC = () => {
                       onClick={() => handleSelectKnowledgeItem(kbSearchResult.item)}
                       className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1 cursor-pointer pt-1"
                     >
-                      <span>Ver explicación técnica completa</span>
+                      <span>{ui.viewFullExplanation}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -628,13 +643,13 @@ export const AssistantChatbot: React.FC = () => {
                     <div className="p-6 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
                       <SlidersHorizontal className="w-6 h-6 text-slate-400 mx-auto" />
                       <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                        No se encontraron guías para la búsqueda actual.
+                        {ui.noGuidesFound}
                       </p>
                       <button
                         onClick={handleResetSearch}
                         className="text-xs text-sky-600 dark:text-sky-400 font-semibold hover:underline cursor-pointer"
                       >
-                        Restablecer filtros de búsqueda
+                        {ui.resetFilters}
                       </button>
                     </div>
                   )}

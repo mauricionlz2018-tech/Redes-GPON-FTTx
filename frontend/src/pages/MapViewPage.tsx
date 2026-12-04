@@ -2311,9 +2311,9 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
                 <div className="w-12 h-12 bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 rounded-2xl flex items-center justify-center mx-auto">
                   <Radio className="w-6 h-6 animate-pulse" />
                 </div>
-                <h3 className="font-semibold text-slate-900 dark:text-white text-sm">Selecciona una Caja NAP</h3>
+                <h3 className="font-semibold text-slate-900 dark:text-white text-sm">{t('map.selectNapCardTitle')}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-                  Haz clic en cualquier marcador del mapa cartográfico o elije una caja de la lista rápida a continuación para inspeccionar su panel de 16 puertos.
+                  {t('map.selectNapCardDesc')}
                 </p>
 
                 {/* Lista rápida de NAPs para acceso inmediato */}

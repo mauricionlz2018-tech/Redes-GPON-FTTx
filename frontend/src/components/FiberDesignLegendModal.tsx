@@ -5,6 +5,141 @@ import { getRouteDistance } from '../utils/geoUtils';
 import { FiberRoute, EmpalmeClosure } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 
+const LEGEND_COPY = {
+  es: {
+    f96: 'Fibra 96H Troncal',
+    f48: 'Fibra 48H Troncal',
+    f12t: 'Fibra 12H Troncal',
+    f12d: 'Fibra 12H Distribución',
+    reserveShort: '0.00 km (En Reserva / Fase 2)',
+    expansionCap: 'Capacidad de Ampliación',
+    closuresLabel: 'Mufas de Empalme:',
+    slackLabel: 'Gasas de Reserva:',
+    cfePolesLabel: 'Postes CFE:',
+    propPolesLabel: 'Postes Propuestos:',
+    splicesTitle: 'Tipo Fusiones Ópticas',
+    splicesSub: 'Estándares de empalme por fusión térmica en la red de fibra',
+    s1Title: '1. Fusión de Paso (Troncal a Troncal)',
+    s1Badge: 'Continuidad',
+    s1Desc: 'Unión hilo a hilo directa (1:1) entre cables principales de 96H o 48H manteniendo el código de colores estricto para continuidad de la ruta troncal interurbana.',
+    s2Title: '2. Fusión de Derivación (Troncal a Ramal/NAP)',
+    s2Badge: 'Splitter',
+    s2Desc: 'Derivación de un hilo troncal alimentador hacia la entrada IN de un divisor óptico o caja terminal NAP para alimentar clústeres residenciales.',
+    s3Title: '3. Fusión en Sangría (Mid-Span Access)',
+    s3Badge: 'Sin corte',
+    s3Desc: 'Se abre una ventana longitudinal en la cubierta del cable sin cortar las fibras restantes, extrayendo únicamente los hilos requeridos en la mufa.',
+    s4Title: '4. Remate y Conectorización SC/APC',
+    s4Badge: 'Bandeja',
+    s4Desc: 'Empalme con pigtails preconectorizados SC/APC con pulido angular de 8° para pérdidas de retorno óptico > 60 dB.',
+    colorCodeTitle: 'Código Cromático de Hilos (TIA-598)',
+    colors: ['1. Azul', '2. Nar', '3. Verde', '4. Café', '5. Gris', '6. Blan', '7. Rojo', '8. Neg'],
+    symbolsTitle: 'Simbología para el Diseño',
+    symbolsSub: 'Iconografía de plano conforme al estándar de ingeniería de red',
+    sym1Title: 'Divisor Óptico 1:8 Troncal',
+    sym1Desc: 'Triángulo azul con 8 salidas acopladas hacia el siguiente nivel de distribución.',
+    sym2Title: 'Divisor Óptico 1:8 NAP',
+    sym2Desc: 'Triángulo magenta con caja interior para acometidas directas a abonados.',
+    sym3Title: 'Caja Terminal NAP (8 / 16 Puertos)',
+    sym3Desc: 'Punto de acceso al usuario final con semáforo de saturación en tiempo real.',
+    sym4Title: 'Cierre de Empalme / Mufa Torpedo',
+    sym4Desc: 'Cilindro domo hermético IP68 para fusión de cables principales y derivaciones.',
+    sym5Title: 'Gasa / Reserva Técnica (30m / 50m)',
+    sym5Desc: 'Reserva de fibra enrollada en poste para mantenimiento y contingencias de corte.',
+    sym6Title: 'Poste Propuesto (Rojo) & CFE (Gris)',
+    sym6Desc: 'Círculo rojo para postes proyectados por ingeniería; gris para infraestructura CFE.',
+    footerNote: 'Todos los elementos han sido importados con alta precisión geodésica directamente desde el plano Troncal IXT-JOC.kmz. Puedes añadir nuevas rutas troncales, ramales y mufas con cálculo de distancia automático desde la barra de herramientas.',
+    acceptBtn: 'Entendido y Aceptar'
+  },
+  en: {
+    f96: '96F Trunk Fiber',
+    f48: '48F Trunk Fiber',
+    f12t: '12F Trunk Fiber',
+    f12d: '12F Distribution Fiber',
+    reserveShort: '0.00 km (Reserve / Phase 2)',
+    expansionCap: 'Expansion Capacity',
+    closuresLabel: 'Splice Closures:',
+    slackLabel: 'Slack Loops:',
+    cfePolesLabel: 'CFE Poles:',
+    propPolesLabel: 'Proposed Poles:',
+    splicesTitle: 'Optical Splice Types',
+    splicesSub: 'Thermal fusion splicing standards across the fiber network',
+    s1Title: '1. Pass-Through Splice (Trunk to Trunk)',
+    s1Badge: 'Continuity',
+    s1Desc: 'Direct 1:1 fiber-to-fiber splice between 96F or 48F main cables preserving strict color coding for intercity trunk continuity.',
+    s2Title: '2. Branch Splice (Trunk to Branch/NAP)',
+    s2Badge: 'Splitter',
+    s2Desc: 'Drops a feeder trunk strand into the IN port of an optical splitter or NAP terminal box to serve residential clusters.',
+    s3Title: '3. Mid-Span Access (Ring Cut)',
+    s3Badge: 'Uncut',
+    s3Desc: 'Opens a longitudinal window in the cable jacket without cutting remaining fibers, extracting only the required strands inside the closure.',
+    s4Title: '4. Termination & SC/APC Connectorization',
+    s4Badge: 'Tray',
+    s4Desc: 'Splicing with pre-terminated SC/APC pigtails featuring an 8° angled polish for optical return loss > 60 dB.',
+    colorCodeTitle: 'Fiber Color Code (TIA-598)',
+    colors: ['1. Blue', '2. Org', '3. Green', '4. Brown', '5. Slate', '6. White', '7. Red', '8. Black'],
+    symbolsTitle: 'Design Symbology',
+    symbolsSub: 'Map iconography following network engineering standards',
+    sym1Title: '1:8 Trunk Optical Splitter',
+    sym1Desc: 'Blue triangle with 8 coupled outputs feeding the next distribution tier.',
+    sym2Title: '1:8 NAP Optical Splitter',
+    sym2Desc: 'Magenta triangle with inner box for direct subscriber drop connections.',
+    sym3Title: 'NAP Terminal Box (8 / 16 Ports)',
+    sym3Desc: 'End-user access point with real-time saturation status indicator.',
+    sym4Title: 'Splice Closure / Torpedo Dome',
+    sym4Desc: 'IP68 hermetic dome enclosure for main trunk and branch fiber splicing.',
+    sym5Title: 'Slack Loop / Technical Reserve (30m / 50m)',
+    sym5Desc: 'Coiled fiber reserve on pole for maintenance and fiber-cut contingencies.',
+    sym6Title: 'Proposed Pole (Red) & CFE (Gray)',
+    sym6Desc: 'Red circle for engineering-projected poles; gray for existing CFE utility poles.',
+    footerNote: 'All elements were imported with high geodetic precision from the Troncal IXT-JOC.kmz design. You can add new trunk routes, branches, and closures with automatic distance calculation from the toolbar.',
+    acceptBtn: 'Got It & Accept'
+  },
+  pt: {
+    f96: 'Fibra 96FO Tronco',
+    f48: 'Fibra 48FO Tronco',
+    f12t: 'Fibra 12FO Tronco',
+    f12d: 'Fibra 12FO Distribuição',
+    reserveShort: '0.00 km (Reserva / Fase 2)',
+    expansionCap: 'Capacidade de Expansão',
+    closuresLabel: 'Caixas de Emenda:',
+    slackLabel: 'Sobras Técnicas:',
+    cfePolesLabel: 'Postes CFE:',
+    propPolesLabel: 'Postes Propostos:',
+    splicesTitle: 'Tipos de Fusões Ópticas',
+    splicesSub: 'Padrões de emenda por fusão térmica na rede de fibra',
+    s1Title: '1. Fusão de Passagem (Tronco a Tronco)',
+    s1Badge: 'Continuidade',
+    s1Desc: 'União fibra a fibra direta (1:1) entre cabos principais de 96FO ou 48FO mantendo o código de cores rigoroso para continuidade da rota tronco.',
+    s2Title: '2. Fusão de Derivação (Tronco a Ramal/NAP)',
+    s2Badge: 'Splitter',
+    s2Desc: 'Derivação de uma fibra tronco alimentadora para a entrada IN de um divisor óptico ou caixa terminal NAP para atender grupos residenciais.',
+    s3Title: '3. Fusão em Sangria (Mid-Span Access)',
+    s3Badge: 'Sem corte',
+    s3Desc: 'Abre-se uma janela longitudinal na capa do cabo sem cortar as fibras restantes, extraindo apenas as fibras necessárias na emenda.',
+    s4Title: '4. Terminação e Conectorização SC/APC',
+    s4Badge: 'Bandeja',
+    s4Desc: 'Emenda com pigtails pré-conectorizados SC/APC com polimento angular de 8° para perda de retorno óptico > 60 dB.',
+    colorCodeTitle: 'Código de Cores de Fibras (TIA-598)',
+    colors: ['1. Azul', '2. Lar', '3. Verde', '4. Marrom', '5. Cinza', '6. Bran', '7. Verm', '8. Pret'],
+    symbolsTitle: 'Simbologia para o Projeto',
+    symbolsSub: 'Iconografia de mapa conforme padrão de engenharia de rede',
+    sym1Title: 'Divisor Óptico 1:8 Tronco',
+    sym1Desc: 'Triângulo azul com 8 saídas acopladas para o próximo nível de distribuição.',
+    sym2Title: 'Divisor Óptico 1:8 NAP',
+    sym2Desc: 'Triângulo magenta com caixa interna para conexões diretas a assinantes.',
+    sym3Title: 'Caixa Terminal NAP (8 / 16 Portas)',
+    sym3Desc: 'Ponto de acesso ao usuário final com semáforo de saturação em tempo real.',
+    sym4Title: 'Caixa de Emenda / Torpedo',
+    sym4Desc: 'Cilindro domo hermético IP68 para fusão de cabos principais e derivações.',
+    sym5Title: 'Sobra Técnica (30m / 50m)',
+    sym5Desc: 'Reserva de fibra enrolada em poste para manutenção e contingências de rompimento.',
+    sym6Title: 'Poste Proposto (Vermelho) & CFE (Cinza)',
+    sym6Desc: 'Círculo vermelho para postes projetados pela engenharia; cinza para infraestrutura CFE.',
+    footerNote: 'Todos os elementos foram importados com alta precisão geodésica a partir do projeto Troncal IXT-JOC.kmz. Você pode adicionar novas rotas tronco, ramais e emendas com cálculo automático de distância pela barra de ferramentas.',
+    acceptBtn: 'Entendi e Aceitar'
+  }
+} as const;
+
 interface FiberDesignLegendModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -39,7 +174,8 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
   totalPostesCfeCount = 803,
   totalPostesPropuestosCount = 144
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const copy = LEGEND_COPY[language] || LEGEND_COPY.es;
   if (!isOpen) return null;
 
   const calculatedMetrics: CalculatedMetrics = React.useMemo(() => {
@@ -132,17 +268,17 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
               <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border-l-4 border-purple-800 shadow-xs">
                 <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <span className="w-3 h-1 rounded" style={{ backgroundColor: FIBER_DESIGN_COLORS.fibraTroncal96H }} />
-                  Fibra 96H Troncal
+                  {copy.f96}
                 </div>
                 <div className="text-base font-black text-purple-950 dark:text-purple-300 mt-1">
                   {calculatedMetrics.rutas96H_metros > 0
                     ? `${(calculatedMetrics.rutas96H_metros / 1000).toFixed(2)} km`
-                    : '0.00 km (En Reserva / Fase 2)'}
+                    : copy.reserveShort}
                 </div>
                 <div className="text-[10px] text-slate-500 font-mono">
                   {calculatedMetrics.rutas96H_metros > 0
                     ? `${calculatedMetrics.rutas96H_metros.toLocaleString()} ML`
-                    : 'Capacidad de Ampliación'}
+                    : copy.expansionCap}
                 </div>
               </div>
 
@@ -151,7 +287,7 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
               <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border-l-4 border-amber-800 shadow-xs">
                 <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <span className="w-3 h-1 rounded" style={{ backgroundColor: FIBER_DESIGN_COLORS.fibraTroncal48H }} />
-                  Fibra 48H Troncal
+                  {copy.f48}
                 </div>
                 <div className="text-base font-black text-amber-950 dark:text-amber-300 mt-1">
                   {(calculatedMetrics.rutas48H_metros / 1000).toFixed(2)} km
@@ -165,7 +301,7 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
               <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border-l-4 border-pink-600 shadow-xs">
                 <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <span className="w-3 h-1 rounded" style={{ backgroundColor: FIBER_DESIGN_COLORS.fibraTroncal12H }} />
-                  Fibra 12H Troncal
+                  {copy.f12t}
                 </div>
                 <div className="text-base font-black text-pink-900 dark:text-pink-300 mt-1">
                   {(calculatedMetrics.rutas12HTroncal_metros / 1000).toFixed(2)} km
@@ -179,7 +315,7 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
               <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border-l-4 border-cyan-400 shadow-xs">
                 <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <span className="w-3 h-1 rounded" style={{ backgroundColor: FIBER_DESIGN_COLORS.fibraDistribucion12H }} />
-                  Fibra 12H Distribución
+                  {copy.f12d}
                 </div>
                 <div className="text-base font-black text-cyan-900 dark:text-cyan-300 mt-1">
                   {(calculatedMetrics.rutas12HDist_metros / 1000).toFixed(2)} km
@@ -194,19 +330,19 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
             <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center justify-between text-xs text-slate-600 dark:text-slate-300 gap-2">
               <div className="flex items-center gap-1.5">
                 <GitCommit className="w-3.5 h-3.5 text-sky-600" />
-                <span>Mufas de Empalme: <strong>{calculatedMetrics.totalMufas}</strong></span>
+                <span>{copy.closuresLabel} <strong>{calculatedMetrics.totalMufas}</strong></span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-blue-600">∞</span>
-                <span>Gasas de Reserva: <strong>{calculatedMetrics.totalGasas}</strong></span>
+                <span>{copy.slackLabel} <strong>{calculatedMetrics.totalGasas}</strong></span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block" />
-                <span>Postes CFE: <strong>{calculatedMetrics.totalPostesCfe}</strong></span>
+                <span>{copy.cfePolesLabel} <strong>{calculatedMetrics.totalPostesCfe}</strong></span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-red-600 inline-block" />
-                <span>Postes Propuestos: <strong>{calculatedMetrics.totalPostesPropuestos}</strong></span>
+                <span>{copy.propPolesLabel} <strong>{calculatedMetrics.totalPostesPropuestos}</strong></span>
               </div>
             </div>
           </div>
@@ -220,10 +356,10 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                   <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 text-xs font-mono font-bold">
                     &gt;&lt;
                   </span>
-                  Tipo Fusiones Ópticas
+                  {copy.splicesTitle}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Estándares de empalme por fusión térmica en la red de fibra
+                  {copy.splicesSub}
                 </p>
               </div>
 
@@ -231,69 +367,69 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                 {/* Fusión de Paso */}
                 <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between">
-                    <span>1. Fusión de Paso (Troncal a Troncal)</span>
+                    <span>{copy.s1Title}</span>
                     <span className="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded">
-                      Continuidad
+                      {copy.s1Badge}
                     </span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-400 mt-1 text-[11px] leading-relaxed">
-                    Unión hila a hilo directa (1:1) entre cables principales de 96H o 48H manteniendo el código de colores estricto para continuidad de la ruta troncal interurbana.
+                    {copy.s1Desc}
                   </p>
                 </div>
 
                 {/* Fusión de Derivación */}
                 <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between">
-                    <span>2. Fusión de Derivación (Troncal a Ramal/NAP)</span>
+                    <span>{copy.s2Title}</span>
                     <span className="text-[10px] bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded">
                       Splitter
                     </span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-400 mt-1 text-[11px] leading-relaxed">
-                    Derivación de un hilo troncal alimentador hacia la entrada IN de un divisor óptico o caja terminal NAP para alimentar clústeres residenciales.
+                    {copy.s2Desc}
                   </p>
                 </div>
 
                 {/* Fusión de Sangría */}
                 <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between">
-                    <span>3. Fusión en Sangría (Mid-Span Access)</span>
+                    <span>{copy.s3Title}</span>
                     <span className="text-[10px] bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 rounded">
-                      Sin corte
+                      {copy.s3Badge}
                     </span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-400 mt-1 text-[11px] leading-relaxed">
-                    Se abre una ventana longitudinal en la cubierta del cable sin cortar las fibras restantes, extrayendo únicamente los hilos requeridos en la mufa.
+                    {copy.s3Desc}
                   </p>
                 </div>
 
                 {/* Remate de Fibras */}
                 <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between">
-                    <span>4. Remate y Conectorización SC/APC</span>
+                    <span>{copy.s4Title}</span>
                     <span className="text-[10px] bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 rounded">
-                      Bandeja
+                      {copy.s4Badge}
                     </span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-400 mt-1 text-[11px] leading-relaxed">
-                    Empalme con pigtails preconectorizados SC/APC con pulido angular de 8° para pérdidas de retorno óptico &gt; 60 dB.
+                    {copy.s4Desc}
                   </p>
                 </div>
 
                 {/* Código de Colores TIA-598 */}
                 <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                   <div className="font-semibold text-[11px] text-slate-700 dark:text-slate-300 mb-1.5">
-                    Código Cromático de Hilos (TIA-598)
+                    {copy.colorCodeTitle}
                   </div>
                   <div className="grid grid-cols-4 gap-1.5 text-[10px] font-mono">
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> 1. Azul</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" /> 2. Nar</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-green-600" /> 3. Verde</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-900" /> 4. Café</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> 5. Gris</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" /> 6. Blan</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-600" /> 7. Rojo</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-black border border-white" /> 8. Neg</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> {copy.colors[0]}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" /> {copy.colors[1]}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-green-600" /> {copy.colors[2]}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-900" /> {copy.colors[3]}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> {copy.colors[4]}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" /> {copy.colors[5]}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-600" /> {copy.colors[6]}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-black border border-white" /> {copy.colors[7]}</span>
                   </div>
                 </div>
               </div>
@@ -306,15 +442,15 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                   <span className="px-2 py-0.5 rounded bg-pink-100 dark:bg-pink-900/50 text-pink-700 dark:text-pink-300 text-xs font-bold">
                     ▲
                   </span>
-                  Simbología para el Diseño
+                  {copy.symbolsTitle}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Iconografía de plano conforme al estándar de ingeniería de red
+                  {copy.symbolsSub}
                 </p>
               </div>
 
               <div className="space-y-2.5 text-xs">
-                {/* 1. Divisor Óptico 1:8 Troncal */}
+                {/* 1. {copy.sym1Title} */}
                 <div className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="w-10 h-8 flex items-center justify-center shrink-0">
                     <svg width="34" height="24" viewBox="0 0 34 24" fill="none">
@@ -329,12 +465,12 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                   <div>
                     <div className="font-bold text-slate-900 dark:text-white">Divisor Óptico 1:8 Troncal</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Triángulo azul con 8 salidas acopladas hacia el siguiente nivel de distribución.
+                      {copy.sym1Desc}
                     </div>
                   </div>
                 </div>
 
-                {/* 2. Divisor Óptico 1:8 NAP */}
+                {/* 2. {copy.sym2Title} */}
                 <div className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                   <div className="w-10 h-8 flex items-center justify-center shrink-0">
                     <svg width="34" height="24" viewBox="0 0 34 24" fill="none">
@@ -350,7 +486,7 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                   <div>
                     <div className="font-bold text-slate-900 dark:text-white">Divisor Óptico 1:8 NAP</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Triángulo magenta con caja interior para acometidas directas a abonados.
+                      {copy.sym2Desc}
                     </div>
                   </div>
                 </div>
@@ -364,9 +500,9 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                     </svg>
                   </div>
                   <div>
-                    <div className="font-bold text-slate-900 dark:text-white">Caja Terminal NAP (8 / 16 Puertos)</div>
+                    <div className="font-bold text-slate-900 dark:text-white">{copy.sym3Title}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Punto de acceso al usuario final con semáforo de saturación en tiempo real.
+                      {copy.sym3Desc}
                     </div>
                   </div>
                 </div>
@@ -380,9 +516,9 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                     </svg>
                   </div>
                   <div>
-                    <div className="font-bold text-slate-900 dark:text-white">Cierre de Empalme / Mufa Torpedo</div>
+                    <div className="font-bold text-slate-900 dark:text-white">{copy.sym4Title}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Cilindro domo hermético IP68 para fusión de cables principales y derivaciones.
+                      {copy.sym4Desc}
                     </div>
                   </div>
                 </div>
@@ -395,9 +531,9 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="font-bold text-slate-900 dark:text-white">Gasa / Reserva Técnica (30m / 50m)</div>
+                    <div className="font-bold text-slate-900 dark:text-white">{copy.sym5Title}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Reserva de fibra enrollada en poste para mantenimiento y contingencias de corte.
+                      {copy.sym5Desc}
                     </div>
                   </div>
                 </div>
@@ -411,9 +547,9 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="font-bold text-slate-900 dark:text-white">Poste Propuesto (Rojo) & CFE (Gris)</div>
+                    <div className="font-bold text-slate-900 dark:text-white">{copy.sym6Title}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Círculo rojo para postes proyectados por ingeniería; gris para infraestructura CFE.
+                      {copy.sym6Desc}
                     </div>
                   </div>
                 </div>
@@ -424,7 +560,7 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
           <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-sky-50 dark:bg-sky-950/30 p-3 rounded-xl border border-sky-200 dark:border-sky-800">
             <Info className="w-4 h-4 text-sky-600 shrink-0" />
             <span>
-              Todos los elementos han sido importados con alta precisión geodésica directamente desde el plano <strong>Troncal IXT-JOC.kmz</strong>. Puedes añadir nuevas rutas troncales, ramales y mufas con cálculo de distancia automático desde la barra de herramientas.
+              {copy.footerNote}
             </span>
           </div>
         </div>
@@ -435,7 +571,7 @@ export const FiberDesignLegendModal: React.FC<FiberDesignLegendModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs rounded-xl transition-all cursor-pointer shadow-sm"
           >
-            Entendido y Aceptar
+            {copy.acceptBtn}
           </button>
         </div>
       </div>

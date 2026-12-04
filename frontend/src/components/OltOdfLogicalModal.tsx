@@ -18,6 +18,272 @@ import {
 } from 'lucide-react';
 import { OdfPanel, NapBox, FiberRoute } from '../types';
 import { calculateGpsDistanceMeters } from '../utils/geoUtils';
+import { useLanguage } from '../context/LanguageContext';
+
+const OLT_COPY = {
+  es: {
+    defaultTitle: 'Arquitectura Lógica OLT / ODF',
+    classBadge: 'GPON ITU-T G.984.2 / Clase C+ (ODN 17-32 dB)',
+    defaultLoc: 'Centro de Operaciones de Red (NOC) - San José del Rincón',
+    closeWin: 'Cerrar ventana',
+    tab1: '1. Trazabilidad de Ruta Lógica',
+    tab2: '2. Chasis OLT & Puertos PON',
+    ports16: '16 Puertos',
+    tab3: '3. Distribuidor Pasivo ODF',
+    strands48: '48 Hilos TIA-598',
+    tab4: '4. Presupuesto Óptico',
+    traceTitle: 'Inspección de Ruta Lógica Extremo a Extremo (Trace Route Óptico)',
+    traceDesc: 'Selecciona una Caja NAP para trazar dinámicamente todo el enlace óptico, hilo ODF, mufa y cálculo exacto de dBm',
+    napLabel: 'Caja NAP:',
+    viewOnMap: 'Ver en Mapa',
+    topoTitle: 'Topología Fotónica Lógica y Física:',
+    activeBox: 'Caja Activa:',
+    pathFromOlt: 'Trayecto desde OLT:',
+    oltActive: '1. OLT Activa',
+    portLabel: 'Puerto:',
+    odfCentral: '2. ODF Central',
+    passive: 'Pasivo',
+    tray1: 'Bandeja #1',
+    strandLabel: 'Hilo:',
+    odfConn: 'Conector ODF: -0.35 dB SC/APC',
+    mufaTorpedo: '3. Mufa Torpedo',
+    trunk48: 'Troncal 48H',
+    subscribers: 'Abonados',
+    saturation: 'Saturación:',
+    rxDown: 'Rx Bajada:',
+    marginLabel: 'Margen:',
+    ontClient: '5. ONT Cliente',
+    downLabel: 'Bajada (1490 nm):',
+    upLabel: 'Subida (1310 nm):',
+    odnTopo: 'Topología ODN:',
+    odnCascade: 'División en Cascada 1:8 × 1:16 = 1:128 Máx. por Puerto PON',
+    odnSfp: 'Transceptores SFP GPON Clase C+ (Presupuesto ODN: 17 a 32 dB)',
+    optOk: 'Enlace Óptico Óptimo (Margen ≥ 5.0 dB)',
+    optWarn: 'Alerta de Margen (3.0 a 4.9 dB)',
+    optCrit: 'Enlace Crítico (< 3.0 dB)',
+    diffTitle: 'Diferenciación de Capa Activa (OLT) vs Pasiva (ODF)',
+    diffDesc: 'La OLT (Optical Line Terminal) es el equipo activo de conmutación electrónica que emite luz láser modulada mediante transceptores SFP GPON Clase C+ (+4.50 a +5.00 dBm). Cada puerto PON alimenta una red óptica pasiva mediante splitteo jerárquico 1:128 (1:8 troncal + 1:16 en NAP). El ODF organiza y fusiona físicamente estos hilos hacia la planta externa.',
+    chassis: 'Chasis OLT',
+    gponCard: 'Tarjeta GPON (Slot 1)',
+    gponCardVal: 'GPFD 16 Puertos SFP GPON',
+    splitLimit: 'Límite Físico de División',
+    splitLimitVal: '1:128 Máx (1:8 × 1:16)',
+    totalOnts: 'Abonados ONT Totales',
+    totalOntsVal: '255 ONTs Activas (Padrón Exacto)',
+    ponTitle: 'Puertos GPON SFP (Tarjeta Slot 1) - Capacidad 128 ONTs/PON',
+    ponHint: 'Selecciona un puerto PON para ver su carga',
+    logicalDetail: 'Detalle Lógico de',
+    statusLabel: 'Estado:',
+    txPowerLabel: 'Potencia Tx:',
+    utilization: 'Utilización',
+    napsAssoc: 'Cajas NAP asociadas a este puerto PON',
+    noNapsPon: 'No hay cajas NAP asignadas a este puerto PON (Puerto disponible para expansión).',
+    odfInfo: 'El ODF Pasivo distribuye los 48 hilos ópticos hacia la troncal 48H divididos en 4 bandejas de 12 fusiones cada una, identificados bajo el código de colores internacional TIA-598.',
+    portsScApc: '12 Puertos SC/APC',
+    colStrand: 'Hilo',
+    colColor: 'Color TIA-598',
+    colPort: 'Puerto OLT',
+    colState: 'Estado',
+    colDest: 'Destino de Fibra Troncal',
+    budgetFormulaTitle: 'Cálculo de Presupuesto de Enlace Óptico (Valores de Diseño) - Clases según ITU-T G.984.2:',
+    budgetFormula: 'Atenuación Total = (Distancia × Coef. Fibra [0.25 / 0.35 dB/km]) + (Fusiones × 0.10 dB) + (4 Conectores × 0.35 dB) + Pérdida Splitters',
+    distLabel: 'Distancia del Tramo OLT - NAP',
+    split1Label: 'Splitter Primario en Mufa:',
+    split1Sub: 'Ubicado en Mufa Torpedo Troncal',
+    split2Label: 'Splitter Secundario en NAP:',
+    split2Sub: 'Distribución de puertos por caja NAP',
+    noSplit1: 'Sin Splitter Primario (0 dB)',
+    lossWord: 'Pérdida',
+    resTx: 'Potencia Tx (OLT):',
+    resClass: 'Clase C+ GPON',
+    resFiberLoss: 'Pérdida Fibra',
+    resUp: 'Subida:',
+    resTotalAtt: 'Atenuación Total:',
+    resRxOnt: 'Potencia Rx (ONT):',
+    verdictOk: 'Veredicto del Enlace: Óptimo (Margen ≥ 5.0 dB Conforme)',
+    verdictWarn: 'Veredicto del Enlace: Aceptable / Alerta de Margen (3.0 a 4.9 dB)',
+    verdictCrit: 'Veredicto del Enlace: Crítico / Requiere Optimización (< 3.0 dB)',
+    ontSens: 'Sensibilidad ONT: -30.00 dBm (Clase C+) | Margen Bajada:',
+    marginUpLabel: 'Margen Subida:',
+    critMargin: 'Margen Crítico',
+    acceptBtn: 'Entendido y Aceptar'
+  },
+  en: {
+    defaultTitle: 'OLT / ODF Logical Architecture',
+    classBadge: 'GPON ITU-T G.984.2 / Class C+ (ODN 17-32 dB)',
+    defaultLoc: 'Network Operations Center (NOC) - San José del Rincón',
+    closeWin: 'Close window',
+    tab1: '1. Logical Path Trace',
+    tab2: '2. OLT Chassis & PON Ports',
+    ports16: '16 Ports',
+    tab3: '3. Passive ODF Distributor',
+    strands48: '48 Strands TIA-598',
+    tab4: '4. Optical Budget',
+    traceTitle: 'End-to-End Logical Route Inspection (Optical Trace Route)',
+    traceDesc: 'Select a NAP Box to dynamically trace the full optical link, ODF strand, closure, and exact dBm calculation',
+    napLabel: 'NAP Box:',
+    viewOnMap: 'View on Map',
+    topoTitle: 'Logical & Physical Photonic Topology:',
+    activeBox: 'Active Box:',
+    pathFromOlt: 'Path from OLT:',
+    oltActive: '1. Active OLT',
+    portLabel: 'Port:',
+    odfCentral: '2. Central ODF',
+    passive: 'Passive',
+    tray1: 'Tray #1',
+    strandLabel: 'Strand:',
+    odfConn: 'ODF Connector: -0.35 dB SC/APC',
+    mufaTorpedo: '3. Torpedo Closure',
+    trunk48: '48F Trunk',
+    subscribers: 'Subscribers',
+    saturation: 'Saturation:',
+    rxDown: 'Downstream Rx:',
+    marginLabel: 'Margin:',
+    ontClient: '5. Client ONT',
+    downLabel: 'Downstream (1490 nm):',
+    upLabel: 'Upstream (1310 nm):',
+    odnTopo: 'ODN Topology:',
+    odnCascade: 'Cascaded Split 1:8 × 1:16 = 1:128 Max per PON Port',
+    odnSfp: 'GPON Class C+ SFP Transceivers (ODN Budget: 17 to 32 dB)',
+    optOk: 'Optimal Optical Link (Margin ≥ 5.0 dB)',
+    optWarn: 'Margin Alert (3.0 to 4.9 dB)',
+    optCrit: 'Critical Link (< 3.0 dB)',
+    diffTitle: 'Active Layer (OLT) vs Passive Layer (ODF)',
+    diffDesc: 'The OLT (Optical Line Terminal) is the active electronic switching equipment emitting modulated laser light via GPON Class C+ SFP transceivers (+4.50 to +5.00 dBm). Each PON port feeds a passive optical network through a 1:128 hierarchical split (1:8 trunk + 1:16 in NAP). The ODF physically organizes and splices these strands toward the outside plant.',
+    chassis: 'OLT Chassis',
+    gponCard: 'GPON Board (Slot 1)',
+    gponCardVal: 'GPFD 16-Port SFP GPON',
+    splitLimit: 'Physical Split Limit',
+    splitLimitVal: '1:128 Max (1:8 × 1:16)',
+    totalOnts: 'Total ONT Subscribers',
+    totalOntsVal: '255 Active ONTs (Exact Registry)',
+    ponTitle: 'GPON SFP Ports (Slot 1 Board) - Capacity 128 ONTs/PON',
+    ponHint: 'Select a PON port to inspect its load',
+    logicalDetail: 'Logical Detail for',
+    statusLabel: 'Status:',
+    txPowerLabel: 'Tx Power:',
+    utilization: 'Utilization',
+    napsAssoc: 'NAP Boxes associated with this PON port',
+    noNapsPon: 'No NAP boxes assigned to this PON port (Available for expansion).',
+    odfInfo: 'The Passive ODF distributes 48 optical strands toward the 48F trunk across 4 trays of 12 splices each, identified by the international TIA-598 color code.',
+    portsScApc: '12 SC/APC Ports',
+    colStrand: 'Strand',
+    colColor: 'TIA-598 Color',
+    colPort: 'OLT Port',
+    colState: 'Status',
+    colDest: 'Trunk Fiber Destination',
+    budgetFormulaTitle: 'Optical Link Budget Calculation (Design Values) - ITU-T G.984.2 Classes:',
+    budgetFormula: 'Total Attenuation = (Distance × Fiber Coef. [0.25 / 0.35 dB/km]) + (Splices × 0.10 dB) + (4 Connectors × 0.35 dB) + Splitter Loss',
+    distLabel: 'OLT - NAP Link Distance',
+    split1Label: 'Primary Splitter in Closure:',
+    split1Sub: 'Located in Trunk Torpedo Closure',
+    split2Label: 'Secondary Splitter in NAP:',
+    split2Sub: 'Port distribution per NAP box',
+    noSplit1: 'No Primary Splitter (0 dB)',
+    lossWord: 'Loss',
+    resTx: 'Tx Power (OLT):',
+    resClass: 'Class C+ GPON',
+    resFiberLoss: 'Fiber Loss',
+    resUp: 'Upstream:',
+    resTotalAtt: 'Total Attenuation:',
+    resRxOnt: 'Rx Power (ONT):',
+    verdictOk: 'Link Verdict: Optimal (Margin ≥ 5.0 dB Compliant)',
+    verdictWarn: 'Link Verdict: Acceptable / Margin Alert (3.0 to 4.9 dB)',
+    verdictCrit: 'Link Verdict: Critical / Needs Optimization (< 3.0 dB)',
+    ontSens: 'ONT Sensitivity: -30.00 dBm (Class C+) | Downstream Margin:',
+    marginUpLabel: 'Upstream Margin:',
+    critMargin: 'Critical Margin',
+    acceptBtn: 'Got It & Accept'
+  },
+  pt: {
+    defaultTitle: 'Arquitetura Lógica OLT / ODF',
+    classBadge: 'GPON ITU-T G.984.2 / Classe C+ (ODN 17-32 dB)',
+    defaultLoc: 'Centro de Operações de Rede (NOC) - San José del Rincón',
+    closeWin: 'Fechar janela',
+    tab1: '1. Rastreabilidade de Rota Lógica',
+    tab2: '2. Chassi OLT & Portas PON',
+    ports16: '16 Portas',
+    tab3: '3. Distribuidor Passivo ODF',
+    strands48: '48 Fibras TIA-598',
+    tab4: '4. Orçamento Óptico',
+    traceTitle: 'Inspeção de Rota Lógica Ponta a Ponta (Trace Route Óptico)',
+    traceDesc: 'Selecione uma Caixa NAP para rastrear dinamicamente todo o enlace óptico, fibra ODF, emenda e cálculo exato de dBm',
+    napLabel: 'Caixa NAP:',
+    viewOnMap: 'Ver no Mapa',
+    topoTitle: 'Topologia Fotônica Lógica e Física:',
+    activeBox: 'Caixa Ativa:',
+    pathFromOlt: 'Trajeto desde OLT:',
+    oltActive: '1. OLT Ativa',
+    portLabel: 'Porta:',
+    odfCentral: '2. ODF Central',
+    passive: 'Passivo',
+    tray1: 'Bandeja #1',
+    strandLabel: 'Fibra:',
+    odfConn: 'Conector ODF: -0.35 dB SC/APC',
+    mufaTorpedo: '3. Caixa de Emenda',
+    trunk48: 'Tronco 48FO',
+    subscribers: 'Assinantes',
+    saturation: 'Saturação:',
+    rxDown: 'Rx Descida:',
+    marginLabel: 'Margem:',
+    ontClient: '5. ONT Cliente',
+    downLabel: 'Descida (1490 nm):',
+    upLabel: 'Subida (1310 nm):',
+    odnTopo: 'Topologia ODN:',
+    odnCascade: 'Divisão em Cascata 1:8 × 1:16 = 1:128 Máx. por Porta PON',
+    odnSfp: 'Transceptores SFP GPON Classe C+ (Orçamento ODN: 17 a 32 dB)',
+    optOk: 'Enlace Óptico Ótimo (Margem ≥ 5.0 dB)',
+    optWarn: 'Alerta de Margem (3.0 a 4.9 dB)',
+    optCrit: 'Enlace Crítico (< 3.0 dB)',
+    diffTitle: 'Diferenciação de Camada Ativa (OLT) vs Passiva (ODF)',
+    diffDesc: 'A OLT (Optical Line Terminal) é o equipamento ativo de comutação eletrônica que emite luz laser modulada por transceptores SFP GPON Classe C+ (+4.50 a +5.00 dBm). Cada porta PON alimenta uma rede óptica passiva via divisão hierárquica 1:128 (1:8 tronco + 1:16 na NAP). O ODF organiza e fusiona fisicamente essas fibras para a planta externa.',
+    chassis: 'Chassi OLT',
+    gponCard: 'Placa GPON (Slot 1)',
+    gponCardVal: 'GPFD 16 Portas SFP GPON',
+    splitLimit: 'Limite Físico de Divisão',
+    splitLimitVal: '1:128 Máx (1:8 × 1:16)',
+    totalOnts: 'Assinantes ONT Totais',
+    totalOntsVal: '255 ONTs Ativas (Cadastro Exato)',
+    ponTitle: 'Portas GPON SFP (Placa Slot 1) - Capacidade 128 ONTs/PON',
+    ponHint: 'Selecione uma porta PON para ver sua carga',
+    logicalDetail: 'Detalhe Lógico de',
+    statusLabel: 'Estado:',
+    txPowerLabel: 'Potência Tx:',
+    utilization: 'Utilização',
+    napsAssoc: 'Caixas NAP associadas a esta porta PON',
+    noNapsPon: 'Não há caixas NAP atribuídas a esta porta PON (Porta disponível para expansão).',
+    odfInfo: 'O ODF Passivo distribui as 48 fibras ópticas para o tronco 48FO divididas em 4 bandejas de 12 fusões cada, identificadas pelo código de cores internacional TIA-598.',
+    portsScApc: '12 Portas SC/APC',
+    colStrand: 'Fibra',
+    colColor: 'Cor TIA-598',
+    colPort: 'Porta OLT',
+    colState: 'Estado',
+    colDest: 'Destino da Fibra Tronco',
+    budgetFormulaTitle: 'Cálculo de Orçamento de Enlace Óptico (Valores de Projeto) - Classes ITU-T G.984.2:',
+    budgetFormula: 'Atenuação Total = (Distância × Coef. Fibra [0.25 / 0.35 dB/km]) + (Fusões × 0.10 dB) + (4 Conectores × 0.35 dB) + Perda Splitters',
+    distLabel: 'Distância do Trecho OLT - NAP',
+    split1Label: 'Splitter Primário na Emenda:',
+    split1Sub: 'Localizado na Caixa de Emenda Tronco',
+    split2Label: 'Splitter Secundário na NAP:',
+    split2Sub: 'Distribuição de portas por caixa NAP',
+    noSplit1: 'Sem Splitter Primário (0 dB)',
+    lossWord: 'Perda',
+    resTx: 'Potência Tx (OLT):',
+    resClass: 'Classe C+ GPON',
+    resFiberLoss: 'Perda na Fibra',
+    resUp: 'Subida:',
+    resTotalAtt: 'Atenuação Total:',
+    resRxOnt: 'Potência Rx (ONT):',
+    verdictOk: 'Veredicto do Enlace: Ótimo (Margem ≥ 5.0 dB Conforme)',
+    verdictWarn: 'Veredicto do Enlace: Aceitável / Alerta de Margem (3.0 a 4.9 dB)',
+    verdictCrit: 'Veredicto do Enlace: Crítico / Requer Otimização (< 3.0 dB)',
+    ontSens: 'Sensibilidade ONT: -30.00 dBm (Classe C+) | Margem Descida:',
+    marginUpLabel: 'Margem Subida:',
+    critMargin: 'Margem Crítica',
+    acceptBtn: 'Entendi e Aceitar'
+  }
+} as const;
+
 
 interface OltOdfLogicalModalProps {
   isOpen: boolean;
@@ -36,6 +302,8 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
   routes = [],
   onSelectNapOnMap
 }) => {
+  const { language } = useLanguage();
+  const copy = OLT_COPY[language] || OLT_COPY.es;
   const [activeTab, setActiveTab] = useState<'trace' | 'olt' | 'odf' | 'budget'>('trace');
   const [selectedPonIndex, setSelectedPonIndex] = useState<number>(0);
 
@@ -383,14 +651,14 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <h2 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                  {odf?.nombre || 'Arquitectura Lógica OLT / ODF'}
+                  {odf?.nombre || copy.defaultTitle}
                 </h2>
                 <span className="text-[10px] sm:text-[11px] font-semibold bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-full border border-sky-200 dark:border-sky-800 shrink-0">
-                  GPON ITU-T G.984.2 / Clase C+ (ODN 17-32 dB)
+                  {copy.classBadge}
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
-                {odf?.ubicacion_central || 'Centro de Operaciones de Red (NOC) - San José del Rincón'}
+                {odf?.ubicacion_central || copy.defaultLoc}
               </p>
             </div>
           </div>
@@ -398,7 +666,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
           <button
             onClick={onClose}
             className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer shrink-0 ml-2"
-            title="Cerrar ventana"
+            title={copy.closeWin}
           >
             <X className="w-5 h-5" />
           </button>
@@ -415,7 +683,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
             }`}
           >
             <GitBranch className="w-3.5 h-3.5 shrink-0" />
-            <span>1. Trazabilidad de Ruta Lógica</span>
+            <span>{copy.tab1}</span>
           </button>
 
           <button
@@ -427,9 +695,9 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
             }`}
           >
             <Cpu className="w-3.5 h-3.5 shrink-0" />
-            <span>2. Chasis OLT & Puertos PON</span>
+            <span>{copy.tab2}</span>
             <span className="text-[10px] bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 px-1.5 py-0.2 rounded-full font-mono">
-              16 Puertos
+              {copy.ports16}
             </span>
           </button>
 
@@ -442,9 +710,9 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
             }`}
           >
             <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span>3. Distribuidor Pasivo ODF</span>
+            <span>{copy.tab3}</span>
             <span className="text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-1.5 py-0.2 rounded-full font-mono">
-              48 Hilos TIA-598
+              {copy.strands48}
             </span>
           </button>
 
@@ -457,7 +725,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
             }`}
           >
             <Gauge className="w-3.5 h-3.5 shrink-0" />
-            <span>4. Presupuesto Óptico</span>
+            <span>{copy.tab4}</span>
           </button>
         </div>
 
@@ -474,16 +742,16 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 min-w-0">
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      Inspección de Ruta Lógica Extremo a Extremo (Trace Route Óptico)
+                      {copy.traceTitle}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Selecciona una Caja NAP para trazar dinámicamente todo el enlace óptico, hilo ODF, mufa y cálculo exacto de dBm
+                      {copy.traceDesc}
                     </div>
                   </div>
 
                   {/* Selector + Botón Centrar perfectamente acotados */}
                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0 min-w-0">
-                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">Caja NAP:</span>
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">{copy.napLabel}</span>
                     <select
                       value={selectedNapId}
                       onChange={(e) => setSelectedNapId(e.target.value)}
@@ -507,7 +775,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                         title={`Centrar ${targetNap.identificador} en el mapa interactivo`}
                       >
                         <MapPin className="w-3.5 h-3.5 shrink-0" />
-                        <span>Ver en Mapa</span>
+                        <span>{copy.viewOnMap}</span>
                       </button>
                     )}
                   </div>
@@ -517,9 +785,9 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
               {/* Diagrama de Trazabilidad Lógica: 100% DINÁMICO SEGÚN LA CAJA SELECCIONADA */}
               <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 sm:p-5 bg-slate-50/50 dark:bg-slate-800/30 space-y-3.5 sm:space-y-4">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <span>Topología Fotónica Lógica y Física:</span>
+                  <span>{copy.topoTitle}</span>
                   <span className="text-[11px] font-normal normal-case text-slate-500">
-                    Caja Activa: <strong className="text-slate-900 dark:text-white">{targetNap?.identificador}</strong> &bull; Trayecto desde OLT: <strong>{realDistanceKm} km</strong>
+                    {copy.activeBox} <strong className="text-slate-900 dark:text-white">{targetNap?.identificador}</strong> &bull; {copy.pathFromOlt} <strong>{realDistanceKm} km</strong>
                   </span>
                 </div>
 
@@ -530,7 +798,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     <div className="flex items-center justify-between text-indigo-700 dark:text-indigo-400 font-bold">
                       <span className="flex items-center gap-1.5">
                         <Cpu className="w-3.5 h-3.5" />
-                        1. OLT Activa
+                        {copy.oltActive}
                       </span>
                       <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.2 rounded font-mono border border-indigo-200 dark:border-indigo-800">
                         NOC
@@ -538,7 +806,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     </div>
                     <div className="font-bold text-slate-900 dark:text-white pt-0.5">Huawei MA5800</div>
                     <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                      Puerto: <strong className="text-indigo-600 dark:text-indigo-300">{assignedPonForTargetNap.name}</strong>
+                      {copy.portLabel} <strong className="text-indigo-600 dark:text-indigo-300">{assignedPonForTargetNap.name}</strong>
                     </div>
                     <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold pt-1 border-t border-slate-100 dark:border-slate-700/60">
                       Tx: +{assignedPonForTargetNap.txPower.toFixed(2)} dBm
@@ -550,18 +818,18 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     <div className="flex items-center justify-between text-sky-700 dark:text-sky-400 font-bold">
                       <span className="flex items-center gap-1.5">
                         <Layers className="w-3.5 h-3.5" />
-                        2. ODF Central
+                        {copy.odfCentral}
                       </span>
                       <span className="text-[10px] bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 px-1.5 py-0.2 rounded font-mono border border-sky-200 dark:border-sky-800">
-                        Pasivo
+                        {copy.passive}
                       </span>
                     </div>
-                    <div className="font-bold text-slate-900 dark:text-white pt-0.5">Bandeja #1</div>
+                    <div className="font-bold text-slate-900 dark:text-white pt-0.5">{copy.tray1}</div>
                     <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                      Hilo: <strong className="text-sky-600 dark:text-sky-300">#{assignedPonForTargetNap.odfHiloNumber} ({assignedPonForTargetNap.odfColorName})</strong>
+                      {copy.strandLabel} <strong className="text-sky-600 dark:text-sky-300">#{assignedPonForTargetNap.odfHiloNumber} ({assignedPonForTargetNap.odfColorName})</strong>
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono pt-1 border-t border-slate-100 dark:border-slate-700/60">
-                      Conector ODF: -0.35 dB SC/APC
+                      {copy.odfConn}
                     </div>
                   </div>
 
@@ -570,7 +838,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     <div className="flex items-center justify-between text-amber-700 dark:text-amber-400 font-bold">
                       <span className="flex items-center gap-1.5">
                         <GitBranch className="w-3.5 h-3.5" />
-                        3. Mufa Torpedo
+                        {copy.mufaTorpedo}
                       </span>
                       <span className="text-[10px] bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 px-1.5 py-0.2 rounded font-mono border border-amber-200 dark:border-amber-800">
                         1:8 Split
@@ -580,7 +848,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                       {assignedPonForTargetNap.mufaName.split('(')[0]}
                     </div>
                     <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                      Troncal 48H (Km {assignedPonForTargetNap.kmMufa})
+                      {copy.trunk48} (Km {assignedPonForTargetNap.kmMufa})
                     </div>
                     <div className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-bold pt-1 border-t border-slate-100 dark:border-slate-700/60">
                       Splitter 1:8: -{opticalBudgetForTargetNap.lossSplitter1} dB
@@ -614,20 +882,20 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     <div className="flex items-center justify-between text-purple-700 dark:text-purple-400 font-bold">
                       <span className="flex items-center gap-1.5">
                         <Radio className="w-3.5 h-3.5" />
-                        5. ONT Cliente
+                        {copy.ontClient}
                       </span>
                       <span className="text-[10px] bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 px-1.5 py-0.2 rounded font-mono border border-purple-200 dark:border-purple-800">
                         Drop FTTx
                       </span>
                     </div>
                     <div className="font-bold text-slate-900 dark:text-white pt-0.5">
-                      {targetNap?.metricas?.ocupados || 14}/16 Abonados
+                      {targetNap?.metricas?.ocupados || 14}/16 {copy.subscribers}
                     </div>
                     <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                      Saturación: <strong>{targetNap?.metricas?.porcentajeSaturacion || 88}%</strong>
+                      {copy.saturation} <strong>{targetNap?.metricas?.porcentajeSaturacion || 88}%</strong>
                     </div>
                     <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold pt-1 border-t border-slate-100 dark:border-slate-700/60">
-                      Rx Bajada: {opticalBudgetForTargetNap.rxDown} dBm (Margen: +{opticalBudgetForTargetNap.margenDown} dB)
+                      {copy.rxDown} {opticalBudgetForTargetNap.rxDown} dBm ({copy.marginLabel} +{opticalBudgetForTargetNap.margenDown} dB)
                     </div>
                   </div>
                 </div>
@@ -636,13 +904,13 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                 <div className="bg-white dark:bg-slate-800 p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-300 shadow-xs">
                   <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
-                      <span className="font-bold text-sky-700 dark:text-sky-400">Bajada (1490 nm):</span> Rx = Tx (+{opticalBudgetForTargetNap.txDown.toFixed(2)}) − Splitters ({opticalBudgetForTargetNap.lossSplitters.toFixed(2)} dB) − 4x Conectores ({opticalBudgetForTargetNap.lossConectores.toFixed(2)} dB) − {opticalBudgetForTargetNap.numFusiones}x Fusiones ({opticalBudgetForTargetNap.lossFusiones.toFixed(2)} dB) − Fibra {realDistanceKm} km ({opticalBudgetForTargetNap.lossFibraDown.toFixed(2)} dB) = <strong className="text-slate-900 dark:text-white">{opticalBudgetForTargetNap.rxDown.toFixed(2)} dBm</strong> (Margen: +{opticalBudgetForTargetNap.margenDown.toFixed(2)} dB)
+                      <span className="font-bold text-sky-700 dark:text-sky-400">{copy.downLabel}</span> Rx = Tx (+{opticalBudgetForTargetNap.txDown.toFixed(2)}) − Splitters ({opticalBudgetForTargetNap.lossSplitters.toFixed(2)} dB) − 4x Conectores ({opticalBudgetForTargetNap.lossConectores.toFixed(2)} dB) − {opticalBudgetForTargetNap.numFusiones}x Fusiones ({opticalBudgetForTargetNap.lossFusiones.toFixed(2)} dB) − Fibra {realDistanceKm} km ({opticalBudgetForTargetNap.lossFibraDown.toFixed(2)} dB) = <strong className="text-slate-900 dark:text-white">{opticalBudgetForTargetNap.rxDown.toFixed(2)} dBm</strong> ({copy.marginLabel} +{opticalBudgetForTargetNap.margenDown.toFixed(2)} dB)
                     </div>
                     <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
-                      <span className="font-bold text-indigo-700 dark:text-indigo-400">Subida (1310 nm):</span> Rx = Tx ONT (+{opticalBudgetForTargetNap.txUp.toFixed(2)}) − Atenuación ({opticalBudgetForTargetNap.atenuacionTotalUp.toFixed(2)} dB @ 0.35 dB/km) = <strong className="text-slate-900 dark:text-white">{opticalBudgetForTargetNap.rxUp.toFixed(2)} dBm</strong> (Margen OLT: +{opticalBudgetForTargetNap.margenUp.toFixed(2)} dB)
+                      <span className="font-bold text-indigo-700 dark:text-indigo-400">{copy.upLabel}</span> Rx = Tx ONT (+{opticalBudgetForTargetNap.txUp.toFixed(2)}) − Atenuación ({opticalBudgetForTargetNap.atenuacionTotalUp.toFixed(2)} dB @ 0.35 dB/km) = <strong className="text-slate-900 dark:text-white">{opticalBudgetForTargetNap.rxUp.toFixed(2)} dBm</strong> (Margen OLT: +{opticalBudgetForTargetNap.margenUp.toFixed(2)} dB)
                     </div>
                     <div className="text-slate-500 dark:text-slate-400 text-[11px]">
-                      Topología ODN: <strong>División en Cascada 1:8 &times; 1:16 = 1:128 Máx. por Puerto PON</strong> &bull; Transceptores SFP GPON Clase C+ (Presupuesto ODN: 17 a 32 dB)
+                      {copy.odnTopo} <strong>{copy.odnCascade}</strong> &bull; {copy.odnSfp}
                     </div>
                   </div>
 
@@ -662,10 +930,10 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     )}
                     <span>
                       {opticalBudgetForTargetNap.estado === 'Optimo'
-                        ? 'Enlace Óptico Óptimo (Margen ≥ 5.0 dB)'
+                        ? copy.optOk
                         : opticalBudgetForTargetNap.estado === 'Aceptable'
-                        ? 'Alerta de Margen (3.0 a 4.9 dB)'
-                        : 'Enlace Crítico (< 3.0 dB)'}
+                        ? copy.optWarn
+                        : copy.optCrit}
                     </span>
                   </div>
                 </div>
@@ -683,10 +951,10 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                 <Info className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="font-bold text-sky-950 dark:text-sky-200">
-                    Diferenciación de Capa Activa (OLT) vs Pasiva (ODF)
+                    {copy.diffTitle}
                   </div>
                   <p className="text-slate-700 dark:text-slate-300 leading-relaxed text-[11px] sm:text-xs">
-                    La <strong>OLT (Optical Line Terminal)</strong> es el equipo activo de conmutación electrónica que emite luz láser modulada mediante transceptores SFP GPON Clase C+ (+4.50 a +5.00 dBm). Cada puerto PON alimenta una red óptica pasiva mediante splitteo jerárquico 1:128 (1:8 troncal + 1:16 en NAP). El <strong>ODF</strong> organiza y fusiona físicamente estos hilos hacia la planta externa.
+                    {copy.diffDesc}
                   </p>
                 </div>
               </div>
@@ -694,33 +962,33 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
               {/* Ficha Técnica de Hardware OLT */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">Chasis OLT</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">{copy.chassis}</span>
                   <span className="font-bold text-slate-900 dark:text-white">Huawei SmartAX MA5800</span>
                 </div>
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">Tarjeta GPON (Slot 1)</span>
-                  <span className="font-bold text-slate-900 dark:text-white">GPFD 16 Puertos SFP GPON</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">{copy.gponCard}</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{copy.gponCardVal}</span>
                 </div>
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">Límite Físico de División</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">1:128 Máx (1:8 &times; 1:16)</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">{copy.splitLimit}</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{copy.splitLimitVal}</span>
                 </div>
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">Abonados ONT Totales</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px] block">{copy.totalOnts}</span>
                   <span className="font-bold text-sky-600 dark:text-sky-400">
-                    255 ONTs Activas (Padrón Exacto)
+                    {copy.totalOntsVal}
                   </span>
                 </div>
               </div>
 
-              {/* Matriz Visual de los 16 Puertos PON de la OLT con denominador 128 */}
+              {/* Matriz Visual de los {copy.ports16} PON de la OLT con denominador 128 */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <Radio className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
-                    <span>Puertos GPON SFP (Tarjeta Slot 1) - Capacidad 128 ONTs/PON</span>
+                    <span>{copy.ponTitle}</span>
                   </h3>
-                  <span className="text-[11px] text-slate-500 hidden sm:inline">Selecciona un puerto PON para ver su carga</span>
+                  <span className="text-[11px] text-slate-500 hidden sm:inline">{copy.ponHint}</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2">
@@ -771,26 +1039,26 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700/60 pb-3">
                   <div>
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      Detalle Lógico de {activePon.name}
+                      {copy.logicalDetail} {activePon.name}
                     </span>
                     <span className="text-xs text-slate-500 ml-2">
-                      Estado: <strong className="text-emerald-600 dark:text-emerald-400">{activePon.status}</strong>
+                      {copy.statusLabel} <strong className="text-emerald-600 dark:text-emerald-400">{activePon.status}</strong>
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-xs flex-wrap">
                     <span className="bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-md font-mono text-slate-700 dark:text-slate-300">
-                      Potencia Tx: +{activePon.txPower.toFixed(2)} dBm
+                      {copy.txPowerLabel} +{activePon.txPower.toFixed(2)} dBm
                     </span>
                     <span className="bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 px-2.5 py-1 rounded-md font-semibold">
-                      {activePon.activeOnts}/128 ONTs ({activePon.utilizationPct}% Utilización)
+                      {activePon.activeOnts}/128 ONTs ({activePon.utilizationPct}% {copy.utilization})
                     </span>
                   </div>
                 </div>
 
                 <div className="text-xs text-slate-600 dark:text-slate-400">
-                  <span className="font-semibold text-slate-900 dark:text-white">Cajas NAP asociadas a este puerto PON ({activePon.assignedNaps.length} NAPs):</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{copy.napsAssoc} ({activePon.assignedNaps.length} NAPs):</span>
                   {activePon.assignedNaps.length === 0 ? (
-                    <p className="mt-1 text-slate-400 italic">No hay cajas NAP asignadas a este puerto PON (Puerto disponible para expansión).</p>
+                    <p className="mt-1 text-slate-400 italic">{copy.noNapsPon}</p>
                   ) : (
                     <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                       {activePon.assignedNaps.map((n) => (
@@ -822,7 +1090,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
               <div className="bg-slate-50 dark:bg-slate-800/50 p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs flex items-start gap-2.5">
                 <Info className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
                 <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-[11px] sm:text-xs">
-                  El <strong>ODF Pasivo</strong> distribuye los 48 hilos ópticos hacia la troncal 48H divididos en 4 bandejas de 12 fusiones cada una, identificados bajo el código de colores internacional <strong>TIA-598</strong>.
+                  {copy.odfInfo}
                 </p>
               </div>
 
@@ -835,7 +1103,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                         {tray.name}
                       </span>
                       <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                        12 Puertos SC/APC
+                        {copy.portsScApc}
                       </span>
                     </div>
 
@@ -844,11 +1112,11 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                       <table className="w-full text-left text-xs min-w-[620px]">
                         <thead className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 text-[11px] uppercase border-b border-slate-200 dark:border-slate-800">
                           <tr>
-                            <th className="py-2.5 px-3 font-semibold w-16 text-center">Hilo</th>
-                            <th className="py-2.5 px-3 font-semibold w-32">Color TIA-598</th>
-                            <th className="py-2.5 px-3 font-semibold w-28">Puerto OLT</th>
-                            <th className="py-2.5 px-3 font-semibold w-48 whitespace-nowrap">Estado</th>
-                            <th className="py-2.5 px-3 font-semibold min-w-[200px]">Destino de Fibra Troncal</th>
+                            <th className="py-2.5 px-3 font-semibold w-16 text-center">{copy.colStrand}</th>
+                            <th className="py-2.5 px-3 font-semibold w-32">{copy.colColor}</th>
+                            <th className="py-2.5 px-3 font-semibold w-28">{copy.colPort}</th>
+                            <th className="py-2.5 px-3 font-semibold w-48 whitespace-nowrap">{copy.colState}</th>
+                            <th className="py-2.5 px-3 font-semibold min-w-[200px]">{copy.colDest}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -900,10 +1168,10 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
               <div className="bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-2">
                 <div className="font-semibold text-sky-700 dark:text-sky-400 flex items-center gap-2">
                   <Activity className="w-4 h-4 shrink-0" />
-                  <span>Cálculo de Presupuesto de Enlace Óptico (Valores de Diseño) - Clases según ITU-T G.984.2:</span>
+                  <span>{copy.budgetFormulaTitle}</span>
                 </div>
                 <div className="font-mono bg-white dark:bg-slate-900 p-2.5 sm:p-3 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-center overflow-x-auto text-[11px] sm:text-xs">
-                  Atenuación Total = (Distancia &times; Coef. Fibra [0.25 / 0.35 dB/km]) + (Fusiones &times; 0.10 dB) + (4 Conectores &times; 0.35 dB) + Pérdida Splitters
+                  {copy.budgetFormula}
                 </div>
               </div>
 
@@ -911,7 +1179,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                 <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs space-y-2.5">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                    Distancia del Tramo OLT - NAP ({simDistanceKm} km):
+                    {copy.distLabel} ({simDistanceKm} km):
                   </label>
                   <input
                     type="range"
@@ -931,66 +1199,66 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
 
                 <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs space-y-2.5">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                    Splitter Primario en Mufa:
+                    {copy.split1Label}
                   </label>
                   <select
                     value={simSplit1}
                     onChange={(e: any) => setSimSplit1(e.target.value)}
                     className="w-full text-xs font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white"
                   >
-                    <option value="1:2">Splitter 1:2 (Pérdida 3.70 dB)</option>
-                    <option value="1:4">Splitter 1:4 (Pérdida 7.20 dB)</option>
-                    <option value="1:8">Splitter 1:8 (Pérdida 10.50 dB)</option>
-                    <option value="directo">Sin Splitter Primario (0 dB)</option>
+                    <option value="1:2">Splitter 1:2 ({copy.lossWord} 3.70 dB)</option>
+                    <option value="1:4">Splitter 1:4 ({copy.lossWord} 7.20 dB)</option>
+                    <option value="1:8">Splitter 1:8 ({copy.lossWord} 10.50 dB)</option>
+                    <option value="directo">{copy.noSplit1}</option>
                   </select>
-                  <span className="text-[11px] text-slate-500 block">Ubicado en Mufa Torpedo Troncal</span>
+                  <span className="text-[11px] text-slate-500 block">{copy.split1Sub}</span>
                 </div>
 
                 <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs space-y-2.5">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                    Splitter Secundario en NAP:
+                    {copy.split2Label}
                   </label>
                   <select
                     value={simSplit2}
                     onChange={(e: any) => setSimSplit2(e.target.value)}
                     className="w-full text-xs font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg p-2 text-slate-900 dark:text-white"
                   >
-                    <option value="1:8">Splitter 1:8 (Pérdida 10.50 dB)</option>
-                    <option value="1:16">Splitter 1:16 (Pérdida 13.80 dB)</option>
-                    <option value="1:32">Splitter 1:32 (Pérdida 17.10 dB)</option>
+                    <option value="1:8">Splitter 1:8 ({copy.lossWord} 10.50 dB)</option>
+                    <option value="1:16">Splitter 1:16 ({copy.lossWord} 13.80 dB)</option>
+                    <option value="1:32">Splitter 1:32 ({copy.lossWord} 17.10 dB)</option>
                   </select>
-                  <span className="text-[11px] text-slate-500 block">Distribución de puertos por caja NAP</span>
+                  <span className="text-[11px] text-slate-500 block">{copy.split2Sub}</span>
                 </div>
               </div>
 
               {/* Resultados de Atenuación y Potencia Rx con exactitud matemática */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 text-[11px] block">Potencia Tx (OLT):</span>
+                  <span className="text-slate-500 text-[11px] block">{copy.resTx}</span>
                   <span className="text-base font-black text-slate-900 dark:text-white">
                     +{simTxPower.toFixed(2)} dBm
                   </span>
-                  <span className="text-[10px] text-slate-400 block font-mono">Clase C+ GPON</span>
+                  <span className="text-[10px] text-slate-400 block font-mono">{copy.resClass}</span>
                 </div>
 
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 text-[11px] block">Pérdida Fibra ({simDistanceKm} km):</span>
+                  <span className="text-slate-500 text-[11px] block">{copy.resFiberLoss} ({simDistanceKm} km):</span>
                   <span className="text-base font-black text-slate-900 dark:text-white">
                     {calculatedSimBudget.lFibraDown} dB
                   </span>
-                  <span className="text-[10px] text-slate-400 block font-mono">1490nm (Subida: {calculatedSimBudget.lFibraUp} dB)</span>
+                  <span className="text-[10px] text-slate-400 block font-mono">1490nm ({copy.resUp} {calculatedSimBudget.lFibraUp} dB)</span>
                 </div>
 
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 text-[11px] block">Atenuación Total:</span>
+                  <span className="text-slate-500 text-[11px] block">{copy.resTotalAtt}</span>
                   <span className="text-base font-black text-rose-600 dark:text-rose-400">
                     {calculatedSimBudget.atenuacionDown} dB
                   </span>
-                  <span className="text-[10px] text-slate-400 block font-mono">Subida: {calculatedSimBudget.atenuacionUp} dB</span>
+                  <span className="text-[10px] text-slate-400 block font-mono">{copy.resUp} {calculatedSimBudget.atenuacionUp} dB</span>
                 </div>
 
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
-                  <span className="text-slate-500 text-[11px] block">Potencia Rx (ONT):</span>
+                  <span className="text-slate-500 text-[11px] block">{copy.resRxOnt}</span>
                   <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
                     {calculatedSimBudget.rxDown} dBm
                   </span>
@@ -1017,19 +1285,19 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                   <div>
                     <span className="font-bold">
                       {calculatedSimBudget.estado === 'Optimo'
-                        ? 'Veredicto del Enlace: Óptimo (Margen ≥ 5.0 dB Conforme)'
+                        ? copy.verdictOk
                         : calculatedSimBudget.estado === 'Aceptable'
-                        ? 'Veredicto del Enlace: Aceptable / Alerta de Margen (3.0 a 4.9 dB)'
-                        : 'Veredicto del Enlace: Crítico / Requiere Optimización (< 3.0 dB)'}
+                        ? copy.verdictWarn
+                        : copy.verdictCrit}
                     </span>
                     <span className="block text-[11px] opacity-80">
-                      Sensibilidad ONT: -30.00 dBm (Clase C+) | Margen Bajada: +{calculatedSimBudget.margenDown} dB | Margen Subida: +{calculatedSimBudget.margenUp} dB
+                      {copy.ontSens} +{calculatedSimBudget.margenDown} dB | {copy.marginUpLabel} +{calculatedSimBudget.margenUp} dB
                     </span>
                   </div>
                 </div>
 
                 <span className="self-start sm:self-auto px-2.5 py-1 bg-white dark:bg-slate-800 rounded-lg font-mono font-bold text-xs shadow-xs border border-slate-200 dark:border-slate-700">
-                  +{calculatedSimBudget.peorMargen} dB Margen Crítico
+                  +{calculatedSimBudget.peorMargen} dB {copy.critMargin}
                 </span>
               </div>
             </div>
@@ -1043,7 +1311,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
             onClick={onClose}
             className="w-full sm:w-auto px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer text-center"
           >
-            Entendido y Aceptar
+            {copy.acceptBtn}
           </button>
         </div>
 

@@ -171,7 +171,17 @@ export const pt = {
     "allInfraWarningAgree": "Estou de acordo",
     "allInfraWarningCancel": "Cancelar",
     "selectMunicipalityFirst": "Escolha um município acima ou no mapa para inspecionar suas caixas NAP.",
-    "clickPolygonHint": "Você também pode tocar em qualquer município no mapa"
+    "clickPolygonHint": "Você também pode tocar em qualquer município no mapa",
+    "selectNapCardTitle": "Selecione uma Caixa NAP",
+    "selectNapCardDesc": "Clique em qualquer marcador no mapa ou escolha uma caixa na lista para inspecionar seu painel de 16 portas.",
+    "placePole": "Posicionar Poste:",
+    "placeClosure": "Posicionar Emenda:",
+    "placeSlack": "Posicionar Reserva:",
+    "placeNap": "Posicionar Caixa NAP:",
+    "clickMapToPlace": "Clique no mapa para posicionar",
+    "traceTrunk": "Traçar Tronco:",
+    "undo": "Desfazer",
+    "save": "Salvar"
   },
   "infra": {
     "pole": "Poste",
