@@ -31,8 +31,6 @@ export const Navbar: React.FC = () => {
   const { t } = useLanguage();
   const location = useLocation();
 
-  if (!user) return null;
-
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isEditUserOpen, setIsEditUserOpen] = useState(false);
@@ -51,6 +49,8 @@ export const Navbar: React.FC = () => {
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
+
+  if (!user) return null;
 
   const handleInstallClick = () => {
     if (deferredPrompt) {

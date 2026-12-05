@@ -105,16 +105,8 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
     }
   };
 
-  // Cambiar estado a Dañado / Libre / Reservado (Soporte / Admin / Técnico)
+  // Cambiar estado a Dañado / Libre / Reservado / En Mantenimiento (Admin / Soporte / Técnico)
   const handleChangeStatus = async (port: NapPort, nuevoEstado: string) => {
-    // Si es técnico y desea marcar como Dañado, restringir por RBAC
-    if (user?.rol === 'Tecnico' && nuevoEstado === 'Dañado') {
-      setRbacError(
-        "Permiso denegado (HTTP 403 Forbidden): El rol 'Técnico' solo puede apartar puertos para órdenes o liberarlos. Para marcar puertos como 'Dañado' se requiere perfil de Soporte o Administrador."
-      );
-      return;
-    }
-
     try {
       setIsProcessing(true);
       setRbacError(null);
@@ -554,8 +546,8 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
               </>
             )}
 
-            {/* 3. Acción cuando el puerto está Ocupado */}
-            {selectedPort.estado === 'Ocupado' && (
+            {/* 3. Acción cuando el puerto está Ocupado (Admin / Soporte) */}
+            {selectedPort.estado === 'Ocupado' && (user?.rol === 'Admin' || user?.rol === 'Soporte') && (
               <button
                 onClick={() => handleReleaseClick(selectedPort)}
                 disabled={isProcessing}
@@ -567,22 +559,37 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
               </button>
             )}
 
-            {/* 4. Mantenimiento de Puertos (Admin / Soporte): Dañado o Reparado */}
+            {/* 4. Mantenimiento de Puertos (Admin / Soporte / Técnico): Dañado, En Mantenimiento o Libre */}
             {selectedPort.estado !== 'Ocupado' && (
-              <button
-                onClick={() =>
-                  handleChangeStatus(
-                    selectedPort,
-                    selectedPort.estado === 'Dañado' ? 'Libre' : 'Dañado'
-                  )
-                }
-                disabled={isProcessing}
-                className="sm:flex-none bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-semibold text-xs py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer disabled:opacity-50"
-                title={selectedPort.estado === 'Dañado' ? 'Marcar como reparado y Libre' : 'Marcar como puerto Dañado'}
-              >
-                <Wrench className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
-                <span>{selectedPort.estado === 'Dañado' ? t('matrix.markFreeBtn') : t('matrix.markDamagedBtn')}</span>
-              </button>
+              <>
+                <button
+                  onClick={() =>
+                    handleChangeStatus(
+                      selectedPort,
+                      selectedPort.estado === 'Dañado' ? 'Libre' : 'Dañado'
+                    )
+                  }
+                  disabled={isProcessing}
+                  className="sm:flex-none bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-semibold text-xs py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer disabled:opacity-50"
+                  title={selectedPort.estado === 'Dañado' ? 'Marcar como reparado y Libre' : 'Marcar como puerto Dañado'}
+                >
+                  <Wrench className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
+                  <span>{selectedPort.estado === 'Dañado' ? t('matrix.markFreeBtn') : t('matrix.markDamagedBtn')}</span>
+                </button>
+                <button
+                  onClick={() =>
+                    handleChangeStatus(
+                      selectedPort,
+                      selectedPort.estado === 'En Mantenimiento' ? 'Libre' : 'En Mantenimiento'
+                    )
+                  }
+                  disabled={isProcessing}
+                  className="sm:flex-none bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-semibold text-xs py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer disabled:opacity-50"
+                >
+                  <Wrench className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                  <span>{selectedPort.estado === 'En Mantenimiento' ? t('matrix.markFreeBtn') : 'En Mantenimiento'}</span>
+                </button>
+              </>
             )}
           </div>
         </div>

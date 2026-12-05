@@ -39,19 +39,17 @@ export const authenticateToken = (req: Request, res: Response, next: NextFunctio
     return;
   }
 
-  // Token demo/contingencia verificado: Permite autenticación de contingencia ante reactivación de servidor o cold-start
-  if (token === 'demo-jwt-token' || token === 'gpon-auth-token-verified') {
-    req.user = {
-      id_usuario: 'fce2a28c-db6d-49b0-8c31-b9a2fc5d8560',
-      credencial_acceso: 'admin@gpon.com',
-      rol: 'Admin',
-      nombre_completo: 'Ing. Carlos Mendoza (Admin NOC)'
-    };
-    return next();
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    console.error('CRITICAL: JWT_SECRET environment variable is not configured.');
+    res.status(500).json({
+      success: false,
+      message: 'Error de configuración de seguridad en el servidor.'
+    });
+    return;
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'super_secret_gpon_telecom_jwt_key_2026_fttx';
     // Validación criptográfica estricta con algoritmo fijado (previene ataques de alteración de algoritmo)
     const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] }) as AuthPayload;
 

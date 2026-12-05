@@ -15,9 +15,8 @@ export interface SendRecoveryEmailOptions {
 
 // Configuración del transporte SMTP con soporte específico para Gmail sobre IPv4
 function createTransporter() {
-  const user = (process.env.SMTP_USER || 'nolazcomaury2004@gmail.com').trim();
-  // Limpia cualquier espacio si se ingresó la clave con espacios (ej. "bxyy zmeh egwz faru")
-  const pass = (process.env.SMTP_PASS || 'bxyyzmehegwzfaru').trim().replace(/\s+/g, '');
+  const user = (process.env.SMTP_USER || '').trim();
+  const pass = (process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
 
   if (!user || !pass) {
     return null;
@@ -34,8 +33,8 @@ function createTransporter() {
 
 export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOptions): Promise<{ success: boolean; message: string }> {
   const { toEmail, userName, resetCode, resetLink } = options;
-  const fromUser = process.env.SMTP_USER || 'nolazcomaury2004@gmail.com';
-  const fromAddress = process.env.SMTP_FROM || `"GPON Telecom S.A. de C.V." <${fromUser}>`;
+  const fromUser = (process.env.SMTP_USER || '').trim();
+  const fromAddress = process.env.SMTP_FROM || (fromUser ? `"GPON Telecom S.A. de C.V." <${fromUser}>` : 'no-reply@gpon-telecom.local');
 
   const htmlContent = `
 <!DOCTYPE html>

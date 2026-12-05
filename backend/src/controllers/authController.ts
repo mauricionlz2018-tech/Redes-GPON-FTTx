@@ -68,7 +68,15 @@ export const login = async (req: Request, res: Response) => {
 
     logSecurityEvent('LOGIN_SUCCESS', req, { userId: user.id_usuario, rol: user.rol, credencial: user.credencial_acceso });
 
-    const secret = process.env.JWT_SECRET || 'super_secret_gpon_telecom_jwt_key_2026_fttx';
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      console.error('CRITICAL: JWT_SECRET environment variable is not configured.');
+      res.status(500).json({
+        success: false,
+        message: 'Error de configuración de seguridad en el servidor.'
+      });
+      return;
+    }
     const payload = {
       id_usuario: user.id_usuario,
       credencial_acceso: user.credencial_acceso,

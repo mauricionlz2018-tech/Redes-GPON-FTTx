@@ -91,7 +91,7 @@ router.get('/naps', authenticateToken, listNaps);
 router.post('/naps', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, createNap);
 router.get('/naps/:id', authenticateToken, getNapById);
 router.put('/naps/:id', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, updateNap);
-router.delete('/naps/:id', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, deleteNap);
+router.delete('/naps/:id', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, deleteNap);
 // Actualizar GPS en campo: Permitido para todos los roles de campo
 router.patch('/naps/:id/gps', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, updateGpsCoordinates);
 
@@ -101,11 +101,11 @@ router.patch('/naps/:id/gps', authenticateToken, requireRoles(['Admin', 'Soporte
 // Asignar cliente inicial a puerto: Permitido para Técnico, Soporte y Admin
 router.post('/puertos/asignar', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, assignPort);
 
-// Liberar puerto: Permitido para Técnico, Soporte y Admin
-router.delete('/puertos/:id/liberar', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, releasePort);
+// Liberar puerto: Permitido exclusivamente para Admin y Soporte
+router.delete('/puertos/:id/liberar', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, releasePort);
 
-// Modificar estado de puerto (Dañado, En Mantenimiento, etc.): PROHIBIDO para Técnico (403 Forbidden)
-router.patch('/puertos/:id/estado', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, updatePortStatus);
+// Modificar estado de puerto (Libre, Ocupado, Reservado, Dañado, En Mantenimiento): Permitido para Técnico, Soporte y Admin
+router.patch('/puertos/:id/estado', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, updatePortStatus);
 
 // ============================
 // Rutas de Clientes Abonados
@@ -132,19 +132,19 @@ router.delete('/kilometraje/:id', authenticateToken, requireRoles(['Admin', 'Sop
 // ============================
 router.get('/infra/postes', authenticateToken, listPostes);
 router.post('/infra/postes', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, createPoste);
-router.delete('/infra/postes/:id', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, deletePoste);
+router.delete('/infra/postes/:id', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, deletePoste);
 
 router.get('/infra/mufas', authenticateToken, listMufas);
 router.post('/infra/mufas', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, createMufa);
-router.delete('/infra/mufas/:id', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, deleteMufa);
+router.delete('/infra/mufas/:id', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, deleteMufa);
 
 router.get('/infra/routes', authenticateToken, listRoutes);
 router.post('/infra/routes', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, createRoute);
-router.delete('/infra/routes/:id', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, deleteRoute);
+router.delete('/infra/routes/:id', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, deleteRoute);
 
 router.get('/infra/gasas', authenticateToken, listGasas);
 router.post('/infra/gasas', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, createGasa);
-router.delete('/infra/gasas/:id', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, deleteGasa);
+router.delete('/infra/gasas/:id', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, deleteGasa);
 
 export default router;
 

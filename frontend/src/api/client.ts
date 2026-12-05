@@ -17,27 +17,26 @@ const api = axios.create({
   timeout: 45000
 });
 
-// Interceptor para inyectar token JWT automáticamente
+// Interceptor para inyectar token JWT automáticamente cuando existe sesión activa
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('gpon_token') || 'demo-jwt-token';
+  const token = localStorage.getItem('gpon_token');
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-// Interceptor de respuesta para capturar expiración de sesión y auto-recuperar con token maestro
+// Interceptor de respuesta: ante 401 Unauthorized limpiar sesión y redirigir a /login
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
-    if (error.response && error.response.status === 401 && originalRequest && !originalRequest._retry) {
-      originalRequest._retry = true;
-      console.warn('Sesión expirada o token no válido. Reintentando con credencial de respaldo...');
-      if (originalRequest.headers) {
-        originalRequest.headers.Authorization = 'Bearer demo-jwt-token';
+    const requestUrl = error?.config?.url || '';
+    if (error.response && error.response.status === 401 && !requestUrl.includes('/auth/login')) {
+      localStorage.removeItem('gpon_token');
+      localStorage.removeItem('gpon_user');
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.href = '/login';
       }
-      return api(originalRequest);
     }
     return Promise.reject(error);
   }

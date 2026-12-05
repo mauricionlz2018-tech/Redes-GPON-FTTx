@@ -41,14 +41,12 @@ export const LoginPage: React.FC = () => {
 
       const savedRemember = localStorage.getItem('gpon_remember_me');
       const savedCredencial = localStorage.getItem('gpon_saved_credencial');
-      const savedPassword = localStorage.getItem('gpon_saved_password');
+      // Seguridad: eliminar cualquier contraseña que hubiera quedado guardada en texto plano
+      localStorage.removeItem('gpon_saved_password');
 
       if (savedRemember === 'true' && savedCredencial) {
         setCredencial(savedCredencial);
         setRememberMe(true);
-        if (savedPassword) {
-          setPassword(savedPassword);
-        }
       }
     } catch (e) {
       console.warn('Error leyendo credenciales guardadas:', e);
@@ -62,14 +60,13 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
+      localStorage.removeItem('gpon_saved_password');
       if (rememberMe) {
         localStorage.setItem('gpon_remember_me', 'true');
         localStorage.setItem('gpon_saved_credencial', credencial.trim());
-        localStorage.setItem('gpon_saved_password', password);
       } else {
         localStorage.removeItem('gpon_remember_me');
         localStorage.removeItem('gpon_saved_credencial');
-        localStorage.removeItem('gpon_saved_password');
       }
 
       // El sistema valida estrictamente las credenciales
