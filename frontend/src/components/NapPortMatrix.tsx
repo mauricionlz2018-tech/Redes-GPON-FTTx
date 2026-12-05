@@ -59,7 +59,7 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
     setPortToRelease(port);
   };
 
-  // Confirmar y ejecutar la liberación del puerto en backend y UI
+  // Confirmar y ejecutar la liberación del puerto en backend y UI (sin falsos positivos)
   const handleConfirmReleasePort = async () => {
     if (!portToRelease) return;
 
@@ -67,7 +67,8 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
       setIsProcessing(true);
       setRbacError(null);
 
-      // Actualización optimista inmediata en memoria y caché
+      await api.delete(`/puertos/${portToRelease.id_puerto}/liberar`);
+
       portToRelease.estado = 'Libre';
       portToRelease.cliente = null;
       if (nap.metricas) {
@@ -82,24 +83,16 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
       await putCachedNapImmediate(nap);
       broadcastRealtimeEvent({ type: 'CLIENT_RELEASED', id_puerto: portToRelease.id_puerto, id_nap: nap.id_nap });
 
-      await api.delete(`/puertos/${portToRelease.id_puerto}/liberar`).catch((e) => {
-        console.warn('Liberación ejecutada localmente; sincronizando con servidor:', e);
-      });
-
       setActionSuccess(`Puerto #${portToRelease.indice_puerto} liberado exitosamente.`);
       setPortToRelease(null);
       setSelectedPort(null);
       onRefreshNap();
     } catch (error: any) {
-      if (error.response && error.response.status === 403) {
-        setRbacError(error.response.data.message || '403 Forbidden: Sin autorización');
-        setPortToRelease(null);
-      } else {
-        setActionSuccess(`Puerto #${portToRelease.indice_puerto} liberado exitosamente.`);
-        setPortToRelease(null);
-        setSelectedPort(null);
-        onRefreshNap();
-      }
+      const msg =
+        error?.response?.data?.message ||
+        'No se pudo liberar el puerto en el servidor. Verifica tus permisos o conexión.';
+      setRbacError(msg);
+      setPortToRelease(null);
     } finally {
       setIsProcessing(false);
     }
@@ -119,39 +112,10 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
       setSelectedPort(null);
       onRefreshNap();
     } catch (error: any) {
-      if (error.response && error.response.status === 403) {
-        setRbacError(error.response.data.message || '403 Forbidden: Sin autorización');
-      } else {
-        // Fallback interactivo si el backend no está disponible (ej. Vercel)
-        const previousState = port.estado;
-        port.estado = nuevoEstado as any;
-        if (nuevoEstado !== 'Ocupado') {
-          port.cliente = null;
-        }
-
-        // Sincronizar métricas locales de la caja NAP
-        if (nap.metricas) {
-          if (previousState === 'Ocupado') nap.metricas.ocupados = Math.max(0, nap.metricas.ocupados - 1);
-          if (previousState === 'Libre') nap.metricas.libres = Math.max(0, nap.metricas.libres - 1);
-          if (previousState === 'Dañado') nap.metricas.danados = Math.max(0, nap.metricas.danados - 1);
-          if (previousState === 'Reservado') nap.metricas.reservados = Math.max(0, (nap.metricas.reservados || 0) - 1);
-
-          if (nuevoEstado === 'Ocupado') nap.metricas.ocupados += 1;
-          if (nuevoEstado === 'Libre') nap.metricas.libres += 1;
-          if (nuevoEstado === 'Dañado') nap.metricas.danados += 1;
-          if (nuevoEstado === 'Reservado') nap.metricas.reservados = (nap.metricas.reservados || 0) + 1;
-
-          nap.metricas.porcentajeSaturacion = Math.round((nap.metricas.ocupados / nap.total_puertos) * 100);
-        }
-
-        setActionSuccess(
-          nuevoEstado === 'Reservado'
-            ? `Puerto #${port.indice_puerto} apartado exitosamente para orden de instalación programada (Modo Demo).`
-            : `Estado del puerto #${port.indice_puerto} cambiado a '${nuevoEstado}' (Modo Demo).`
-        );
-        setSelectedPort(null);
-        onRefreshNap();
-      }
+      const msg =
+        error?.response?.data?.message ||
+        'No se pudo actualizar el estado del puerto en el servidor.';
+      setRbacError(msg);
     } finally {
       setIsProcessing(false);
     }

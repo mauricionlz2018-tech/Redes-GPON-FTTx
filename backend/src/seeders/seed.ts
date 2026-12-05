@@ -364,10 +364,10 @@ export async function runSeed() {
 
     for (let pIdx = 1; pIdx <= 16; pIdx++) {
       let estado: any = 'Libre';
-      if (pIdx <= nData.occupiedCount) {
-        estado = 'Ocupado';
-      } else if (nData.hasDamaged && pIdx === 5) {
+      if (nData.hasDamaged && pIdx === 5) {
         estado = 'Dañado';
+      } else if (pIdx <= nData.occupiedCount) {
+        estado = 'Ocupado';
       }
 
       const port = await NapPort.create({

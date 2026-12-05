@@ -461,7 +461,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
       });
 
       for (const m of newMufas) {
-        api.post('/infra/empalmes', m).catch(() => {});
+        api.post('/infra/mufas', m).catch(() => {});
         broadcastRealtimeEvent({ type: 'INFRA_CREATED', category: 'mufa', item: m });
       }
     }

@@ -51,21 +51,25 @@ export const EditClientModal: React.FC<EditClientModalProps> = ({
       potencia_rx_estimada: Number(formData.potencia_rx_estimada)
     };
 
-    const updatedClient: Client = {
-      ...client,
-      ...payload
-    };
-
-    // Actualización inmediata en caché local y transmisión en tiempo real
-    putCachedClientImmediate(updatedClient);
-    broadcastRealtimeEvent({ type: 'CLIENT_UPDATED', client: updatedClient });
-    onClientUpdated(updatedClient);
-    onClose();
-
     try {
-      await api.put(`/clientes/${client.id_cliente}`, payload);
+      const response = await api.put(`/clientes/${client.id_cliente}`, payload);
+      const serverData = response.data?.data || {};
+      const updatedClient: Client = {
+        ...client,
+        ...payload,
+        ...serverData
+      };
+
+      // Actualizar caché local y UI solo tras confirmación real del servidor
+      putCachedClientImmediate(updatedClient);
+      broadcastRealtimeEvent({ type: 'CLIENT_UPDATED', client: updatedClient });
+      onClientUpdated(updatedClient);
+      onClose();
     } catch (err: any) {
-      console.warn('Actualización guardada localmente de inmediato:', err);
+      const serverMsg =
+        err?.response?.data?.message ||
+        'No se pudieron guardar los cambios en el servidor. Verifica tu conexión o permisos.';
+      setErrorMsg(serverMsg);
     } finally {
       setLoading(false);
     }

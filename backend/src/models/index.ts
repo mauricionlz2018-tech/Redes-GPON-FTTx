@@ -11,6 +11,7 @@ import { InfrastructurePoste } from './InfrastructurePoste';
 import { InfrastructureMufa } from './InfrastructureMufa';
 import { InfrastructureRoute } from './InfrastructureRoute';
 import { InfrastructureGasa } from './InfrastructureGasa';
+import { PortLog } from './PortLog';
 
 // Relaciones ODF -> PON Ports
 OdfPanel.hasMany(PonPort, { foreignKey: 'id_odf', as: 'puertos_pon', onDelete: 'CASCADE' });
@@ -28,8 +29,8 @@ NapBox.belongsTo(PonPort, { foreignKey: 'id_puerto_pon', as: 'puerto_pon' });
 NapBox.hasMany(NapPort, { foreignKey: 'id_nap', as: 'puertos', onDelete: 'CASCADE' });
 NapPort.belongsTo(NapBox, { foreignKey: 'id_nap', as: 'caja_nap' });
 
-// Relaciones NAP Port <-> Client (1 a 1)
-NapPort.hasOne(Client, { foreignKey: 'id_puerto_nap', as: 'cliente', onDelete: 'SET NULL' });
+// Relaciones NAP Port <-> Client (1 a 1 estricta; allowNull: false en Client)
+NapPort.hasOne(Client, { foreignKey: 'id_puerto_nap', as: 'cliente', onDelete: 'CASCADE' });
 Client.belongsTo(NapPort, { foreignKey: 'id_puerto_nap', as: 'puerto_nap' });
 
 // Sincronizar tablas de forma segura
@@ -48,6 +49,9 @@ InfrastructureRoute.sync({ alter: false }).catch((err) => {
 InfrastructureGasa.sync({ alter: false }).catch((err) => {
   console.warn('Aviso: sincronización de tabla infrastructure_gasas diferida:', err?.message);
 });
+PortLog.sync({ alter: false }).catch((err) => {
+  console.warn('Aviso: sincronización de tabla port_logs diferida:', err?.message);
+});
 
 export {
   sequelize,
@@ -62,7 +66,8 @@ export {
   InfrastructurePoste,
   InfrastructureMufa,
   InfrastructureRoute,
-  InfrastructureGasa
+  InfrastructureGasa,
+  PortLog
 };
 
 

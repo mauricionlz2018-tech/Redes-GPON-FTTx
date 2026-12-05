@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { Transaction, Op } from 'sequelize';
 import { z } from 'zod';
-import { sequelize, NapPort, Client, NapBox, PonPort } from '../models';
+import { sequelize, NapPort, Client, NapBox, PonPort, PortLog } from '../models';
 import { broadcastNetworkChange } from '../services/sseService';
 
 const assignPortSchema = z.object({
@@ -160,22 +160,55 @@ export const assignPort = async (req: Request, res: Response) => {
       return;
     }
 
-    // 1. Desvincular cualquier cliente anterior en este puerto
-    await Client.destroy({
+    // 1. Validar estado del puerto bajo bloqueo pesimista (ACID / Anti-colisión 409 Conflict)
+    if (port.estado !== 'Libre' && port.estado !== 'Reservado') {
+      await t.rollback();
+      res.status(409).json({
+        success: false,
+        code: 'ERR_PORT_CONCURRENCY_CONFLICT',
+        message: `Conflicto de concurrencia: El puerto #${port.indice_puerto} se encuentra actualmente en estado '${port.estado}' y no puede ser asignado.`
+      });
+      return;
+    }
+
+    const existingPortClient = await Client.findOne({
       where: { id_puerto_nap: port.id_puerto },
       transaction: t
     });
+    if (existingPortClient) {
+      await t.rollback();
+      res.status(409).json({
+        success: false,
+        code: 'ERR_PORT_CONCURRENCY_CONFLICT',
+        message: `Conflicto: El puerto #${port.indice_puerto} ya tiene asignado al abonado '${existingPortClient.nombre_completo}'.`
+      });
+      return;
+    }
 
-    // 2. Prevenir colisiones de clave única en numero_cliente u ont_mac
-    await Client.destroy({
+    // 2. Verificar que el número de contrato o MAC de ONT no pertenezcan ya a otro puerto activo
+    const normalizedCliente = numero_cliente.trim();
+    const normalizedMac = ont_mac.trim().toUpperCase();
+    const duplicateClient = await Client.findOne({
       where: {
         [Op.or]: [
-          { numero_cliente: numero_cliente.trim() },
-          { ont_mac: ont_mac.trim().toUpperCase() }
+          { numero_cliente: normalizedCliente },
+          { ont_mac: normalizedMac }
         ]
       },
       transaction: t
     });
+
+    if (duplicateClient) {
+      await t.rollback();
+      res.status(409).json({
+        success: false,
+        code: 'ERR_CLIENT_DUPLICATE_CONFLICT',
+        message: `Conflicto: El número de contrato '${normalizedCliente}' o la MAC '${normalizedMac}' ya están activos en otro puerto.`
+      });
+      return;
+    }
+
+    const previousState = port.estado;
 
     // 3. Actualizar estado del puerto a 'Ocupado'
     port.estado = 'Ocupado';
@@ -184,13 +217,30 @@ export const assignPort = async (req: Request, res: Response) => {
     // 4. Crear el registro persistente del cliente en PostgreSQL
     const client = await Client.create(
       {
-        numero_cliente: numero_cliente.trim(),
+        numero_cliente: normalizedCliente,
         nombre_completo: nombre_completo.trim(),
         id_puerto_nap: port.id_puerto,
         marca_ont,
         direccion: direccion.trim(),
-        ont_mac: ont_mac.trim().toUpperCase(),
+        ont_mac: normalizedMac,
         potencia_rx_estimada
+      },
+      { transaction: t }
+    );
+
+    // 5. Registrar en bitácora de auditoría (port_logs)
+    await PortLog.create(
+      {
+        id_puerto: port.id_puerto,
+        id_nap: port.id_nap,
+        indice_puerto: port.indice_puerto,
+        accion: 'ASIGNACION',
+        estado_anterior: previousState,
+        estado_nuevo: 'Ocupado',
+        numero_cliente: client.numero_cliente,
+        nombre_cliente: client.nombre_completo,
+        usuario_responsable: req.user?.credencial_acceso || 'sistema',
+        detalle: `Asignación de ONT ${client.marca_ont} (${client.ont_mac})`
       },
       { transaction: t }
     );
@@ -262,14 +312,39 @@ export const releasePort = async (req: Request, res: Response) => {
 
     if (!port) {
       await t.rollback();
-      res.json({
-        success: true,
-        message: 'Puerto liberado localmente.'
+      res.status(404).json({
+        success: false,
+        message: 'Puerto no encontrado en la base de datos.'
       });
       return;
     }
 
-    // Eliminar o desvincular el cliente asociado
+    const previousState = port.estado;
+    const existingClient = await Client.findOne({
+      where: { id_puerto_nap: port.id_puerto },
+      transaction: t
+    });
+
+    // Registrar en bitácora antes de desvincular al abonado
+    await PortLog.create(
+      {
+        id_puerto: port.id_puerto,
+        id_nap: port.id_nap,
+        indice_puerto: port.indice_puerto,
+        accion: 'LIBERACION',
+        estado_anterior: previousState,
+        estado_nuevo: 'Libre',
+        numero_cliente: existingClient?.numero_cliente || null,
+        nombre_cliente: existingClient?.nombre_completo || null,
+        usuario_responsable: req.user?.credencial_acceso || 'sistema',
+        detalle: existingClient
+          ? `Liberación de puerto y desvinculación de ${existingClient.nombre_completo}`
+          : 'Liberación manual de puerto'
+      },
+      { transaction: t }
+    );
+
+    // Desvincular el cliente asociado
     await Client.destroy({
       where: { id_puerto_nap: port.id_puerto },
       transaction: t
@@ -298,31 +373,88 @@ const updateStatusSchema = z.object({
 });
 
 /**
- * Modificar manualmente el estado de un puerto (ej. marcar como 'Dañado' o 'En Mantenimiento')
- * Exclusivo para Admin y Soporte.
+ * Modificar manualmente el estado de un puerto (Libre, Reservado, Dañado, En Mantenimiento)
+ * Permitido para Admin, Soporte y Técnico de campo.
  */
 export const updatePortStatus = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const parseResult = updateStatusSchema.safeParse(req.body);
+
+  if (!parseResult.success) {
+    res.status(400).json({
+      success: false,
+      message: 'Estado de puerto inválido',
+      errors: parseResult.error.errors
+    });
+    return;
+  }
+
+  const nuevoEstado = parseResult.data.estado;
+  const t = await sequelize.transaction();
+
   try {
-    const { id } = req.params;
-    const parseResult = updateStatusSchema.safeParse(req.body);
+    const port = await NapPort.findByPk(id, {
+      transaction: t,
+      lock: t.LOCK.UPDATE
+    });
 
-    if (!parseResult.success) {
-      res.status(400).json({
-        success: false,
-        message: 'Estado de puerto inválido',
-        errors: parseResult.error.errors
-      });
-      return;
-    }
-
-    const port = await NapPort.findByPk(id);
     if (!port) {
+      await t.rollback();
       res.status(404).json({ success: false, message: 'Puerto no encontrado' });
       return;
     }
 
-    port.estado = parseResult.data.estado;
-    await port.save();
+    const linkedClient = await Client.findOne({
+      where: { id_puerto_nap: port.id_puerto },
+      transaction: t
+    });
+
+    if (nuevoEstado === 'Ocupado' && !linkedClient) {
+      await t.rollback();
+      res.status(400).json({
+        success: false,
+        message: 'No se puede marcar un puerto como Ocupado sin un abonado asignado. Usa la asignación de abonado.'
+      });
+      return;
+    }
+
+    const previousState = port.estado;
+
+    // Si pasa de Ocupado a Libre / Dañado / En Mantenimiento, desvincular cliente para evitar registros huérfanos
+    if (nuevoEstado !== 'Ocupado' && linkedClient) {
+      await Client.destroy({
+        where: { id_puerto_nap: port.id_puerto },
+        transaction: t
+      });
+    }
+
+    port.estado = nuevoEstado;
+    await port.save({ transaction: t });
+
+    await PortLog.create(
+      {
+        id_puerto: port.id_puerto,
+        id_nap: port.id_nap,
+        indice_puerto: port.indice_puerto,
+        accion: 'CAMBIO_ESTADO',
+        estado_anterior: previousState,
+        estado_nuevo: nuevoEstado,
+        numero_cliente: linkedClient?.numero_cliente || null,
+        nombre_cliente: linkedClient?.nombre_completo || null,
+        usuario_responsable: req.user?.credencial_acceso || 'sistema',
+        detalle: `Cambio de estado de '${previousState}' a '${nuevoEstado}'`
+      },
+      { transaction: t }
+    );
+
+    await t.commit();
+
+    broadcastNetworkChange('PORT_CHANGED', {
+      action: 'status',
+      id_puerto: port.id_puerto,
+      id_nap: port.id_nap,
+      estado: port.estado
+    });
 
     res.json({
       success: true,
@@ -330,6 +462,7 @@ export const updatePortStatus = async (req: Request, res: Response) => {
       data: port
     });
   } catch (error: any) {
+    await t.rollback();
     res.status(500).json({ success: false, message: error.message });
   }
 };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gpon-telecom-v24';
+const CACHE_NAME = 'gpon-telecom-v25';
 const MAP_CACHE_NAME = 'gpon-map-tiles-v1';
 
 const STATIC_ASSETS = [

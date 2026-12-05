@@ -86,52 +86,67 @@ export const AssignClientModal: React.FC<AssignClientModalProps> = ({
       }
     };
 
-    // Actualización visual y métricas inmediata
-    const previousState = port.estado;
-    port.estado = 'Ocupado';
-    port.cliente = newClient;
-    if (nap.metricas) {
-      nap.metricas.ocupados += 1;
-      if (previousState === 'Reservado' && nap.metricas.reservados) {
-        nap.metricas.reservados = Math.max(0, nap.metricas.reservados - 1);
-      } else {
-        nap.metricas.libres = Math.max(0, nap.metricas.libres - 1);
+    const applyLocalAssignment = (savedClient: Client) => {
+      const previousState = port.estado;
+      port.estado = 'Ocupado';
+      port.cliente = savedClient;
+      if (nap.metricas) {
+        nap.metricas.ocupados += 1;
+        if (previousState === 'Reservado' && nap.metricas.reservados) {
+          nap.metricas.reservados = Math.max(0, nap.metricas.reservados - 1);
+        } else {
+          nap.metricas.libres = Math.max(0, nap.metricas.libres - 1);
+        }
+        nap.metricas.porcentajeSaturacion = Math.round((nap.metricas.ocupados / nap.total_puertos) * 100);
+        if (nap.metricas.porcentajeSaturacion >= 100) nap.metricas.estadoSaturacion = 'saturada';
+        else if (nap.metricas.porcentajeSaturacion >= 80) nap.metricas.estadoSaturacion = 'alerta';
+        else nap.metricas.estadoSaturacion = 'disponible';
       }
-      nap.metricas.porcentajeSaturacion = Math.round((nap.metricas.ocupados / nap.total_puertos) * 100);
-      if (nap.metricas.porcentajeSaturacion >= 100) nap.metricas.estadoSaturacion = 'saturada';
-      else if (nap.metricas.porcentajeSaturacion >= 80) nap.metricas.estadoSaturacion = 'alerta';
-      else nap.metricas.estadoSaturacion = 'disponible';
-    }
-
-    // Persistencia instantánea en caché y transmisión en tiempo real a otras pestañas
-    putCachedClientImmediate(newClient);
-    putCachedNapImmediate(nap);
-    broadcastRealtimeEvent({ type: 'CLIENT_ASSIGNED', client: newClient, nap });
+      putCachedClientImmediate(savedClient);
+      putCachedNapImmediate(nap);
+      broadcastRealtimeEvent({ type: 'CLIENT_ASSIGNED', client: savedClient, nap });
+    };
 
     try {
       if (isOnline) {
-        // En línea: ejecutar transacción atómica en backend
+        // En línea: ejecutar transacción atómica en backend y validar respuesta real (sin falsos positivos)
         const response = await api.post('/puertos/asignar', payload);
-        if (response.data?.success && response.data?.data) {
-          const serverClient = response.data.data;
-          const mergedClient = { ...newClient, ...serverClient };
-          putCachedClientImmediate(mergedClient);
-        }
+        const serverClientData = response.data?.data?.cliente || response.data?.data || {};
+        const mergedClient: Client = { ...newClient, ...serverClientData };
+        applyLocalAssignment(mergedClient);
+        onAssignedSuccess();
+        onClose();
       } else {
-        // Fuera de línea: encolar en Dexie IndexedDB
+        // Fuera de línea real: encolar en Dexie IndexedDB
         await enqueueAssignment(payload);
+        applyLocalAssignment(newClient);
+        onAssignedSuccess();
+        onClose();
       }
     } catch (err: any) {
-      console.warn('Backend con latencia o sin conexión, encolando asignación localmente:', err);
-      try {
-        await enqueueAssignment(payload);
-      } catch (enqueueErr) {
-        console.error('Error al encolar asignación en Dexie:', enqueueErr);
+      if (err?.response) {
+        // Error real del servidor (400, 403, 409 Conflict, etc.): NO mentir al usuario ni encolar
+        const serverMsg =
+          err.response.data?.message ||
+          `Error del servidor (${err.response.status}) al asignar el puerto.`;
+        setErrorMsg(serverMsg);
+        if (err.response.status === 409) {
+          onAssignedSuccess(); // Refrescar estado real de la NAP
+        }
+      } else {
+        // Sin respuesta de red: encolar para sincronización offline
+        console.warn('Sin conexión con el servidor, encolando asignación localmente:', err);
+        try {
+          await enqueueAssignment(payload);
+          applyLocalAssignment(newClient);
+          onAssignedSuccess();
+          onClose();
+        } catch (enqueueErr: any) {
+          setErrorMsg(enqueueErr?.message || 'Error al guardar la asignación en cola offline.');
+        }
       }
     } finally {
       setLoading(false);
-      onAssignedSuccess();
-      onClose();
     }
   };
 
