@@ -12,7 +12,7 @@ import {
   forgotPassword,
   resetPassword
 } from '../controllers/authController';
-import { listOdfs, getOdfById } from '../controllers/odfController';
+import { listOdfs, getOdfById, updateFiberThread, updatePonPort, assignNapToPon } from '../controllers/odfController';
 import { listNaps, getNapById, updateGpsCoordinates, createNap, updateNap, deleteNap } from '../controllers/napController';
 import { assignPort, releasePort, updatePortStatus } from '../controllers/portController';
 import { listClients, getClientById, updateClient } from '../controllers/clientController';
@@ -79,10 +79,13 @@ router.put('/auth/usuarios/:id', authenticateToken, requireRoles(['Admin']), wri
 router.delete('/auth/usuarios/:id', authenticateToken, requireRoles(['Admin']), writeLimiter, deleteUser);
 
 // ============================
-// Rutas de ODF Central
+// Rutas de ODF Central, PON y Hilos de Fibra
 // ============================
 router.get('/odf', authenticateToken, listOdfs);
 router.get('/odf/:id', authenticateToken, getOdfById);
+router.patch('/odf/hilos/:id', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, updateFiberThread);
+router.patch('/odf/pon/:id', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, updatePonPort);
+router.patch('/odf/naps/:id/pon', authenticateToken, requireRoles(['Admin', 'Soporte']), writeLimiter, assignNapToPon);
 
 // ============================
 // Rutas de Cajas NAP

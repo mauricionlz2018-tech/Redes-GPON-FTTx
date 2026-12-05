@@ -19,6 +19,8 @@ import {
 import { OdfPanel, NapBox, FiberRoute } from '../types';
 import { calculateGpsDistanceMeters } from '../utils/geoUtils';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import api from '../api/client';
 
 const OLT_COPY = {
   es: {
@@ -303,8 +305,41 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
   onSelectNapOnMap
 }) => {
   const { language } = useLanguage();
+  const { user } = useAuth();
   const copy = OLT_COPY[language] || OLT_COPY.es;
   const [activeTab, setActiveTab] = useState<'trace' | 'olt' | 'odf' | 'budget'>('trace');
+  const [dbOdf, setDbOdf] = useState<any | null>(null);
+  const [updatingThreadId, setUpdatingThreadId] = useState<string | null>(null);
+
+  const fetchRealOdf = async () => {
+    try {
+      const res = await api.get('/odf');
+      if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        setDbOdf(res.data.data[0]);
+      }
+    } catch (err) {
+      console.warn('No se pudo cargar ODF desde BD:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchRealOdf();
+    }
+  }, [isOpen]);
+
+  const handleToggleThreadState = async (id_hilo: string, currentState: string) => {
+    const nextState = currentState === 'Activo' ? 'Reserva' : currentState === 'Reserva' ? 'Muerto' : 'Activo';
+    try {
+      setUpdatingThreadId(id_hilo);
+      await api.patch(`/odf/hilos/${id_hilo}`, { estado: nextState });
+      await fetchRealOdf();
+    } catch (err) {
+      console.error('Error actualizando hilo ODF:', err);
+    } finally {
+      setUpdatingThreadId(null);
+    }
+  };
   const [selectedPonIndex, setSelectedPonIndex] = useState<number>(0);
 
   // Lista ordenada y deduplicada de 26 NAPs
@@ -341,27 +376,13 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
     return { lat: 19.6450, lng: -99.8200 };
   }, [odf]);
 
-  // Mapeo Lógico Jerárquico de Puertos PON (Arquitectura GPON ITU-T G.984 con División 1:8 × 1:16 = 1:128)
-  const ponPortsData = useMemo(() => {
-    // Repartir las 26 NAPs de forma estricta entre los 4 puertos PON activos (255 abonados en total)
-    // PON 1/1/1: NAPs 0 a 6 (7 NAPs) -> 78 ONTs
-    // PON 1/1/2: NAPs 7 a 13 (7 NAPs) -> 80 ONTs
-    // PON 1/1/3: NAPs 14 a 19 (6 NAPs) -> 49 ONTs
-    // PON 1/1/4: NAPs 20 a 25 (6 NAPs) -> 48 ONTs
-    // Total = 78 + 80 + 49 + 48 = 255 ONTs (100% sincronizado con padrón)
-    const ponNapsMap: Record<number, NapBox[]> = {
-      1: sortedNaps.slice(0, 7),
-      2: sortedNaps.slice(7, 14),
-      3: sortedNaps.slice(14, 20),
-      4: sortedNaps.slice(20, 26)
-    };
+  const totalActiveOntsGlobal = useMemo(() => {
+    return sortedNaps.reduce((acc, n) => acc + (n.metricas?.ocupados || 0), 0);
+  }, [sortedNaps]);
 
-    const fixedTxPowers: Record<number, number> = {
-      1: 4.50,
-      2: 4.65,
-      3: 4.80,
-      4: 4.95
-    };
+  // Mapeo Lógico Jerárquico de Puertos PON conectado a /api/v1/odf y nap.puerto_pon / id_puerto_pon
+  const ponPortsData = useMemo(() => {
+    const dbPons: any[] = Array.isArray(dbOdf?.puertos_pon) ? dbOdf.puertos_pon : [];
 
     const odfColors: Record<number, { name: string; bg: string }> = {
       1: { name: 'Azul', bg: 'bg-blue-600' },
@@ -379,19 +400,31 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
 
     return Array.from({ length: 16 }, (_, idx) => {
       const portNum = idx + 1;
-      const assignedNaps = ponNapsMap[portNum] || [];
+      const dbPon = dbPons.find((p) => p.numero_puerto === portNum);
+
+      // Agrupar NAPs por su id_puerto_pon / puerto_pon real en BD (sin slice hardcoded)
+      const assignedNaps = sortedNaps.filter((n) => {
+        if (dbPon && n.id_puerto_pon === dbPon.id_puerto_pon) return true;
+        if (n.puerto_pon?.numero_puerto === portNum) return true;
+        if (dbPon && Array.isArray(dbPon.cajas_nap)) {
+          return dbPon.cajas_nap.some((cn: any) => cn.id_nap === n.id_nap);
+        }
+        return false;
+      });
+
       const totalActiveOnts = assignedNaps.reduce((acc, n) => acc + (n.metricas?.ocupados || 0), 0);
-      const maxPonCapacity = 128; // Capacidad física estándar en cascada 1:8 × 1:16 = 1:128
-      const txPower = fixedTxPowers[portNum] || 4.50;
+      const maxPonCapacity = dbPon?.capacidad_maxima || 128;
+      const txPower = typeof dbPon?.potencia_tx_dbm === 'number' ? dbPon.potencia_tx_dbm : 4.5 + (portNum - 1) * 0.15;
       const odfColor = odfColors[portNum] || { name: 'Gris', bg: 'bg-slate-500' };
       const mufa = mufasMap[portNum] || { name: `Mufa Torpedo 0${portNum}`, kmMufa: 2.0 };
 
       return {
+        id_puerto_pon: dbPon?.id_puerto_pon || null,
         portNum,
-        name: `PON 1/1/${portNum}`,
-        slot: 1,
+        name: `PON 1/${dbPon?.numero_slot || 1}/${portNum}`,
+        slot: dbPon?.numero_slot || 1,
         txPower,
-        status: portNum <= 4 ? 'En Servicio' : 'Disponible',
+        status: assignedNaps.length > 0 || dbPon ? 'En Servicio' : 'Disponible',
         maxPonCapacity,
         activeOnts: totalActiveOnts,
         assignedNaps,
@@ -403,20 +436,21 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
         kmMufa: mufa.kmMufa
       };
     });
-  }, [sortedNaps]);
+  }, [sortedNaps, dbOdf]);
 
-  const activePon = ponPortsData[selectedPonIndex] || ponPortsData[0];
+    const activePon = ponPortsData[selectedPonIndex] || ponPortsData[0];
 
   // Identificar el puerto PON al que pertenece la NAP seleccionada
   const assignedPonForTargetNap = useMemo(() => {
-    let portNum = 1;
-    if (targetNapIndex >= 0 && targetNapIndex <= 6) portNum = 1;
-    else if (targetNapIndex >= 7 && targetNapIndex <= 13) portNum = 2;
-    else if (targetNapIndex >= 14 && targetNapIndex <= 19) portNum = 3;
-    else portNum = 4;
-
-    return ponPortsData[portNum - 1] || ponPortsData[0];
-  }, [targetNapIndex, ponPortsData]);
+    if (targetNap) {
+      const match = ponPortsData.find((p) =>
+        p.assignedNaps.some((an) => an.id_nap === targetNap.id_nap) ||
+        (targetNap.puerto_pon?.numero_puerto && p.portNum === targetNap.puerto_pon.numero_puerto)
+      );
+      if (match) return match;
+    }
+    return ponPortsData[0];
+  }, [targetNap, ponPortsData]);
 
   // Distancia GPS real entre el ODF central y la NAP seleccionada (con factor de curvatura de calle 1.25x)
   const realDistanceKm = useMemo(() => {
@@ -480,11 +514,16 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
           destino = `Troncal 48H (Tubo ${trayNum})`;
         }
 
+          const dbThread = Array.isArray(dbOdf?.hilos_fibra)
+          ? dbOdf.hilos_fibra.find((h: any) => h.numero_hilo === hiloGlobal)
+          : null;
+
         return {
+          id_hilo: dbThread?.id_hilo || null,
           hiloGlobal,
           colorName: color.name,
           colorBg: color.bg,
-          estado,
+          estado: dbThread?.estado || estado,
           destino,
           ponAsociado
         };
@@ -496,7 +535,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
         hilos
       };
     });
-  }, []);
+  }, [dbOdf]);
 
   // CÁLCULO MATEMÁTICO BIDIRECCIONAL DE PRESUPUESTO ÓPTICO (ITU-T G.984.2 CLASE C+)
   const opticalBudgetForTargetNap = useMemo(() => {
@@ -791,6 +830,41 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                   </span>
                 </div>
 
+                {/* Diagrama Lógico Visual de Nodos (SVG) */}
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-3 overflow-x-auto">
+                  <svg viewBox="0 0 780 96" className="w-full min-w-[600px] h-20 select-none">
+                    <defs>
+                      <marker id="arrow-gpon" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+                      </marker>
+                    </defs>
+                    <line x1="120" y1="48" x2="165" y2="48" stroke="#0284c7" strokeWidth="2.5" markerEnd="url(#arrow-gpon)" />
+                    <line x1="275" y1="48" x2="320" y2="48" stroke="#0284c7" strokeWidth="2.5" markerEnd="url(#arrow-gpon)" />
+                    <line x1="430" y1="48" x2="475" y2="48" stroke="#d97706" strokeWidth="2.5" markerEnd="url(#arrow-gpon)" />
+                    <line x1="585" y1="48" x2="630" y2="48" stroke="#10b981" strokeWidth="2.5" markerEnd="url(#arrow-gpon)" />
+
+                    <rect x="10" y="20" width="110" height="56" rx="10" fill="#eef2ff" stroke="#4f46e5" strokeWidth="1.5" />
+                    <text x="65" y="42" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#312e81">OLT MA5800</text>
+                    <text x="65" y="59" textAnchor="middle" fontSize="10" fill="#4338ca">{assignedPonForTargetNap.name}</text>
+
+                    <rect x="165" y="20" width="110" height="56" rx="10" fill="#f0f9ff" stroke="#0284c7" strokeWidth="1.5" />
+                    <text x="220" y="42" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#0c4a6e">ODF Central</text>
+                    <text x="220" y="59" textAnchor="middle" fontSize="10" fill="#0369a1">#{assignedPonForTargetNap.odfHiloNumber} ({assignedPonForTargetNap.odfColorName})</text>
+
+                    <rect x="320" y="20" width="110" height="56" rx="10" fill="#fffbeb" stroke="#d97706" strokeWidth="1.5" />
+                    <text x="375" y="42" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#78350f">Splitter 1:8</text>
+                    <text x="375" y="59" textAnchor="middle" fontSize="10" fill="#b45309">-{opticalBudgetForTargetNap.lossSplitter1} dB</text>
+
+                    <rect x="475" y="20" width="110" height="56" rx="10" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.5" />
+                    <text x="530" y="42" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#064e3b">{targetNap?.identificador || 'NAP'}</text>
+                    <text x="530" y="59" textAnchor="middle" fontSize="10" fill="#047857">Split 1:16</text>
+
+                    <rect x="630" y="20" width="135" height="56" rx="10" fill="#faf5ff" stroke="#9333ea" strokeWidth="1.5" />
+                    <text x="697" y="42" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#581c87">{targetNap?.metricas?.ocupados || 0}/16 ONTs</text>
+                    <text x="697" y="59" textAnchor="middle" fontSize="10" fill="#7e22ce">Rx: {opticalBudgetForTargetNap.rxDown} dBm</text>
+                  </svg>
+                </div>
+
                 {/* Cadena de Bloques de Red */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
                   {/* Bloque 1: OLT Activa Dinámica */}
@@ -976,7 +1050,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                 <div className="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-xs">
                   <span className="text-slate-500 dark:text-slate-400 text-[11px] block">{copy.totalOnts}</span>
                   <span className="font-bold text-sky-600 dark:text-sky-400">
-                    {copy.totalOntsVal}
+                    {totalActiveOntsGlobal} ONTs ({sortedNaps.length} NAPs)
                   </span>
                 </div>
               </div>
@@ -1135,15 +1209,33 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                                 {hilo.ponAsociado}
                               </td>
                               <td className="py-2.5 px-3 whitespace-nowrap">
-                                <span
-                                  className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
-                                    hilo.estado.includes('Activo')
-                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                                  }`}
-                                >
-                                  {hilo.estado}
-                                </span>
+                                {hilo.id_hilo && (user?.rol === 'Admin' || user?.rol === 'Soporte') ? (
+                                  <button
+                                    type="button"
+                                    disabled={updatingThreadId === hilo.id_hilo}
+                                    onClick={() => handleToggleThreadState(hilo.id_hilo, hilo.estado)}
+                                    title="Clic para cambiar estado del hilo en PostgreSQL"
+                                    className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap cursor-pointer transition-all hover:opacity-80 disabled:opacity-50 ${
+                                      hilo.estado.includes('Activo')
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                        : hilo.estado === 'Muerto'
+                                        ? 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-slate-700'
+                                    }`}
+                                  >
+                                    {updatingThreadId === hilo.id_hilo ? '...' : hilo.estado}
+                                  </button>
+                                ) : (
+                                  <span
+                                    className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                                      hilo.estado.includes('Activo')
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    {hilo.estado}
+                                  </span>
+                                )}
                               </td>
                               <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 text-[11px]">
                                 {hilo.destino}

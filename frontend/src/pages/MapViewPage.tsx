@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { GponMap } from '../components/GponMap';
 import { NapPortMatrix } from '../components/NapPortMatrix';
 import { AssignClientModal } from '../components/AssignClientModal';
@@ -80,6 +81,7 @@ import {
 
 export const MapViewPage: React.FC = () => {
   const { t } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Carga instantánea de NAPs desde caché local en 0ms (Deduplicación estricta para garantizar 26 NAPs exactas)
   const [naps, setNaps] = useState<NapBox[]>(() => {
     const cached = getCachedNapsSync();
@@ -1456,7 +1458,31 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
     });
   }, []);
 
-  // Filtrado de NAPs por municipio y búsqueda en el listado
+  // Soporte de enlace directo desde Padrón de Abonados (?nap=...&port=...)
+  useEffect(() => {
+    const napParam = searchParams.get('nap');
+    if (!napParam || naps.length === 0) return;
+
+    const target = naps.find(
+      (n) =>
+        n.id_nap === napParam ||
+        (n.identificador || '').toLowerCase() === napParam.toLowerCase()
+    );
+    if (target) {
+      if (target.coordenadas_gps) {
+        const muniKey = resolveMunicipalityKeyForPoint(
+          target.coordenadas_gps.lat,
+          target.coordenadas_gps.lng
+        );
+        if (muniKey) setSelectedMunicipality(muniKey);
+      }
+      setSelectedNap(target);
+      scrollToPortsPanel();
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, naps, setSearchParams]);
+
+  // Filtrado de NAPs por municipio y búsqueda (incluye identificador, zona, cliente, contrato y MAC ONT)
   const filteredNaps = naps.filter((nap) => {
     const trimmedSearch = searchTerm.trim().toLowerCase();
     if (!selectedMunicipality) {
@@ -1465,10 +1491,24 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
       if (!isNapInSelectedMunicipality(nap, selectedMunicipality)) return false;
     }
 
+    const matchClientOrMac =
+      trimmedSearch &&
+      Array.isArray(nap?.puertos) &&
+      nap.puertos.some((p) => {
+        const cli = p?.cliente;
+        if (!cli) return false;
+        return (
+          (cli.nombre_completo || '').toLowerCase().includes(trimmedSearch) ||
+          (cli.numero_cliente || '').toLowerCase().includes(trimmedSearch) ||
+          (cli.ont_mac || '').toLowerCase().includes(trimmedSearch)
+        );
+      });
+
     const matchSearch =
       !trimmedSearch ||
       (nap?.identificador || '').toLowerCase().includes(trimmedSearch) ||
-      (nap?.zona || '').toLowerCase().includes(trimmedSearch);
+      (nap?.zona || '').toLowerCase().includes(trimmedSearch) ||
+      Boolean(matchClientOrMac);
 
     if (!matchSearch) return false;
 
@@ -2506,9 +2546,13 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
         isOpen={isOltModalOpen}
         onClose={() => setIsOltModalOpen(false)}
         odf={odf}
-        naps={filteredNaps}
+        naps={naps}
         routes={[...troncalIxtJocRoutes, ...customRoutes].filter((r) => r && r.id_ruta && !isDeletedItem(r.id_ruta, deletedRouteIds))}
         onSelectNapOnMap={(nap) => {
+          if (nap.coordenadas_gps) {
+            const muniKey = resolveMunicipalityKeyForPoint(nap.coordenadas_gps.lat, nap.coordenadas_gps.lng);
+            if (muniKey) setSelectedMunicipality(muniKey);
+          }
           setSelectedNap(nap);
           setIsOltModalOpen(false);
         }}

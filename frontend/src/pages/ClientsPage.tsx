@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Client } from '../types';
 import { mockNaps } from '../data/mockGponData';
 import { useLanguage } from '../context/LanguageContext';
@@ -8,12 +9,13 @@ import {
   saveCachedClients,
   subscribeToRealtime
 } from '../services/realtimeSync';
-import { Search, Users, Wifi, Filter, RefreshCw, Server, Edit3, ShieldCheck, X } from 'lucide-react';
+import { Search, Users, Wifi, Filter, RefreshCw, Server, Edit3, ShieldCheck, X, MapPin } from 'lucide-react';
 import { EditClientModal } from '../components/EditClientModal';
 import { TablePagination } from '../components/TablePagination';
 
 export const ClientsPage: React.FC = () => {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   // Carga instantánea de clientes desde caché local en 0ms
   const [clients, setClients] = useState<Client[]>(() => getCachedClientsSync());
   const [search, setSearch] = useState('');
@@ -295,14 +297,30 @@ export const ClientsPage: React.FC = () => {
                       {client.direccion}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => setClientToEdit(client)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800/80 text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-white text-xs transition-colors font-medium cursor-pointer"
-                        title="Editar datos del abonado"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>{t('common.edit')}</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {nap && (
+                          <button
+                            onClick={() =>
+                              navigate(
+                                `/mapa?nap=${encodeURIComponent(nap.identificador || nap.id_nap)}&port=${portIndex || ''}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-300 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 text-xs transition-colors font-medium cursor-pointer"
+                            title="Ubicar caja NAP y puerto en el Mapa"
+                          >
+                            <MapPin className="w-3.5 h-3.5" />
+                            <span>Mapa</span>
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setClientToEdit(client)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 border border-sky-300 dark:border-sky-800/80 text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-white text-xs transition-colors font-medium cursor-pointer"
+                          title="Editar datos del abonado"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>{t('common.edit')}</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
