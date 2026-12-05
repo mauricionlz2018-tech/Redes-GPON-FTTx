@@ -292,7 +292,7 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
           <span className="text-[11px] text-slate-400 dark:text-slate-500">{t('matrix.tapToManage')}</span>
         </div>
 
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 bg-slate-100 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800/80">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-100 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800/80">
           {ports.map((port) => {
             const style = getPortBadgeStyle(port.estado);
             const isSelected = selectedPort?.id_puerto === port.id_puerto;

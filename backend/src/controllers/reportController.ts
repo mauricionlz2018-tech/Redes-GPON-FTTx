@@ -193,7 +193,7 @@ export const generateSaturationReport = async (req: Request, res: Response) => {
       .font('Helvetica')
       .fontSize(7)
       .text(
-        `Emisión: ${new Date().toLocaleString('es-MX')}  |  ODF Central: ${odf ? odf.nombre : 'Central SJR-01'}  |  Estado: Operativo  |  Cumplimiento: WCAG AAA`,
+        `Emisión: ${new Date().toLocaleString('es-MX')}  |  ODF Central: ${odf ? odf.nombre : 'Central SJR-01'}  |  Estado: Operativo  |  Formato: GPON Audit PDF`,
         pageLeft + 14,
         74,
         { width: pageWidth - 115, lineBreak: false }

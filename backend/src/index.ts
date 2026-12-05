@@ -67,17 +67,22 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   });
 });
 
-// Inicialización del servidor HTTP y conexión con reintento a PostgreSQL
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Servidor backend GPON corriendo en http://localhost:${PORT}`);
-  console.log(`📡 API REST v1 disponible en http://localhost:${PORT}/api/v1 (Acceso local y LAN)`);
-});
+// Inicialización del servidor HTTP y conexión con reintento a PostgreSQL (omitido en entorno de pruebas)
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor backend GPON corriendo en http://localhost:${PORT}`);
+    console.log(`API REST v1 disponible en http://localhost:${PORT}/api/v1 (Acceso local y LAN)`);
+  });
+  connectToDatabase();
+}
+
+export { app };
 
 async function connectToDatabase(retries = 8, delayMs = 3000) {
   for (let i = 1; i <= retries; i++) {
     try {
       await sequelize.authenticate();
-      console.log('✔ Conexión exitosa a PostgreSQL con Sequelize.');
+      console.log('Conexión exitosa a PostgreSQL con Sequelize.');
       return;
     } catch (error: any) {
       console.warn(`[Intento ${i}/${retries}] Conectando a PostgreSQL/Neon:`, error?.message);
@@ -86,8 +91,6 @@ async function connectToDatabase(retries = 8, delayMs = 3000) {
       }
     }
   }
-  console.error('❌ No se pudo conectar a PostgreSQL tras los reintentos planificados. El servicio sigue activo en modo tolerante.');
+  console.error('No se pudo conectar a PostgreSQL tras los reintentos planificados. El servicio sigue activo en modo tolerante.');
 }
-
-connectToDatabase();
 
