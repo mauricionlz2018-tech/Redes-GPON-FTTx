@@ -1157,6 +1157,18 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    // Escuchar conflictos de sincronización offline (400/403/409) para alertar y revertir caché local
+    const handleSyncConflict = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ message?: string }>).detail;
+      setFeedbackNotice({
+        type: 'error',
+        message: detail?.message || 'Conflicto de sincronización offline: el servidor rechazó un cambio pendiente. Inventario recargado.'
+      });
+      setTimeout(() => setFeedbackNotice(null), 7000);
+      fetchData(false);
+    };
+    window.addEventListener('gpon-sync-conflict', handleSyncConflict);
+
     // 3. Polling de respaldo a 35s cuando la pestaña está activa
     const syncTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -1167,6 +1179,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
     return () => {
       unsubscribe();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('gpon-sync-conflict', handleSyncConflict);
       clearInterval(syncTimer);
     };
   }, [fetchData]);
@@ -1276,11 +1289,14 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
     try {
       const deleteId = targetNap.id_nap || targetNap.identificador;
 
-      // 1. Intentar eliminación remota en backend de forma no bloqueante ante latencia o suspensión de Render
+      // 1. Exigir eliminación remota en backend (rechazar 403/404/409/500 sin ocultar localmente)
       try {
         await api.delete(`/naps/${deleteId}`);
       } catch (backendErr: any) {
-        console.warn('Aviso: eliminación remota en backend con latencia o sin conexión, procediendo con baja definitiva local:', backendErr?.message);
+        if (backendErr?.response) {
+          throw new Error(backendErr.response?.data?.message || `Error HTTP ${backendErr.response.status} al eliminar NAP`);
+        }
+        console.warn('Aviso: eliminación remota en backend sin conexión, procediendo con baja local:', backendErr?.message);
       }
 
       // 2. Eliminar de base local IndexedDB
@@ -1343,8 +1359,9 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
       if (type === 'troncal') {
         try {
           await api.delete(`/infra/routes/${id}`);
-        } catch (e) {
-          console.warn('Error eliminando ruta en backend:', e);
+        } catch (e: any) {
+          if (e?.response) throw e;
+          console.warn('Error de red eliminando ruta en backend:', e);
         }
         setDeletedRouteIds((prev) => {
           const next = Array.from(new Set([...prev, id]));
@@ -1364,8 +1381,9 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
       } else if (type === 'mufa') {
         try {
           await api.delete(`/infra/mufas/${id}`);
-        } catch (e) {
-          console.warn('Error eliminando mufa en backend:', e);
+        } catch (e: any) {
+          if (e?.response) throw e;
+          console.warn('Error de red eliminando mufa en backend:', e);
         }
         setDeletedMufaIds((prev) => {
           const next = Array.from(new Set([...prev, id]));
@@ -1385,8 +1403,9 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
       } else if (type === 'poste') {
         try {
           await api.delete(`/infra/postes/${id}`);
-        } catch (e) {
-          console.warn('Error eliminando poste en backend:', e);
+        } catch (e: any) {
+          if (e?.response) throw e;
+          console.warn('Error de red eliminando poste en backend:', e);
         }
         setDeletedPosteIds((prev) => {
           const next = Array.from(new Set([...prev, id]));
@@ -1406,8 +1425,9 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
       } else if (type === 'gasa') {
         try {
           await api.delete(`/infra/gasas/${id}`);
-        } catch (e) {
-          console.warn('Error eliminando gasa en backend:', e);
+        } catch (e: any) {
+          if (e?.response) throw e;
+          console.warn('Error de red eliminando gasa en backend:', e);
         }
         setDeletedGasaIds((prev) => {
           const next = Array.from(new Set([...prev, id]));

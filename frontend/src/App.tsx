@@ -13,6 +13,14 @@ import { UsersManagementPage } from './pages/UsersManagementPage';
 import { AssistantChatbot } from './components/AssistantChatbot';
 import { DataDisclaimerModal } from './components/DataDisclaimerModal';
 
+const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  if (user?.rol !== 'Admin') {
+    return <Navigate to="/mapa" replace />;
+  }
+  return <>{children}</>;
+};
+
 const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
   const [showDisclaimer, setShowDisclaimer] = React.useState(false);
@@ -100,7 +108,9 @@ export const App: React.FC = () => {
                   path="/usuarios"
                   element={
                     <ProtectedLayout>
-                      <UsersManagementPage />
+                      <AdminRoute>
+                        <UsersManagementPage />
+                      </AdminRoute>
                     </ProtectedLayout>
                   }
                 />

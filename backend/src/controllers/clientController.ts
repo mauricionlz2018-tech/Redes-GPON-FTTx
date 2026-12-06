@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Op } from 'sequelize';
 import { z } from 'zod';
 import { Client, NapPort, NapBox } from '../models';
+import { broadcastNetworkChange } from '../services/sseService';
 
 export const listClients = async (req: Request, res: Response) => {
   try {
@@ -80,12 +81,12 @@ export const getClientById = async (req: Request, res: Response) => {
 };
 
 const updateClientSchema = z.object({
-  numero_cliente: z.string().min(3).optional(),
-  nombre_completo: z.string().min(3).optional(),
-  direccion: z.string().min(5).optional(),
+  numero_cliente: z.string().trim().min(3).optional(),
+  nombre_completo: z.string().trim().min(3).optional(),
+  direccion: z.string().trim().min(5).optional(),
   marca_ont: z.enum(['ZTE', 'V-SOL', 'TP-Link', 'Huawei']).optional(),
-  ont_mac: z.string().regex(/^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/, 'Formato MAC inválido (ej: AA:BB:CC:DD:EE:FF)').optional(),
-  potencia_rx_estimada: z.number().optional()
+  ont_mac: z.string().trim().toUpperCase().regex(/^([0-9A-F]{2}[:-]){5}([0-9A-F]{2})$/, 'Formato MAC inválido (ej: AA:BB:CC:DD:EE:FF)').optional(),
+  potencia_rx_estimada: z.number().min(-40, 'Potencia Rx fuera de rango (-40 a 0 dBm)').max(0, 'Potencia Rx fuera de rango (-40 a 0 dBm)').optional()
 });
 
 export const updateClient = async (req: Request, res: Response) => {
@@ -143,6 +144,11 @@ export const updateClient = async (req: Request, res: Response) => {
     }
 
     await client.update(parseResult.data);
+
+    broadcastNetworkChange('CLIENT_UPDATED', {
+      id_cliente: client.id_cliente,
+      cliente: client
+    });
 
     res.json({
       success: true,

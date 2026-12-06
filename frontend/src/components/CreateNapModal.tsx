@@ -154,27 +154,32 @@ export const CreateNapModal: React.FC<CreateNapModalProps> = ({
           coordenadas_gps: payload.coordenadas_gps
         };
 
-        // Guardar inmediatamente en localStorage
+        // 1. Validar y persistir primero en backend (cero falsos positivos ante 400/403/409)
+        let syncedNap = updatedNap;
+        try {
+          const res = await api.put(`/naps/${napToEdit.id_nap}`, payload);
+          if (res.data?.success && res.data?.data) {
+            syncedNap = res.data.data;
+          }
+        } catch (apiErr: any) {
+          if (apiErr?.response) {
+            throw apiErr;
+          }
+          console.warn('Backend offline al editar NAP, actualización guardada localmente:', apiErr);
+        }
+
+        // 2. Guardar en localStorage y caché solo tras confirmar backend (o modo offline real)
         try {
           const currentCustom = JSON.parse(localStorage.getItem('gpon_custom_naps') || '[]');
           const updatedCustom = currentCustom.map((n: NapBox) =>
-            n.id_nap === updatedNap.id_nap ? updatedNap : n
+            n.id_nap === syncedNap.id_nap ? syncedNap : n
           );
           localStorage.setItem('gpon_custom_naps', JSON.stringify(updatedCustom));
         } catch {}
 
-        // Sincronizar caché de alta disponibilidad
-        putCachedNapImmediate(updatedNap);
-        broadcastRealtimeEvent({ type: 'NAP_UPDATED', nap: updatedNap });
-
-        // Intentar actualizar en backend
-        try {
-          await api.put(`/naps/${napToEdit.id_nap}`, payload);
-        } catch (apiErr) {
-          console.warn('Backend offline o error al editar NAP, actualización guardada localmente:', apiErr);
-        }
-
-        onCreatedSuccess(updatedNap);
+        putCachedNapImmediate(syncedNap);
+        broadcastRealtimeEvent({ type: 'NAP_UPDATED', nap: syncedNap });
+        onCreatedSuccess(syncedNap);
       } else {
         // CREACIÓN DE NUEVA CAJA
         const portsCount = Number(totalPuertos);
@@ -206,35 +211,35 @@ export const CreateNapModal: React.FC<CreateNapModalProps> = ({
           puertos: newPorts
         };
 
-        // 1. Persistencia inmediata local
-        try {
-          const currentCustom = JSON.parse(localStorage.getItem('gpon_custom_naps') || '[]');
-          currentCustom.push(newNap);
-          localStorage.setItem('gpon_custom_naps', JSON.stringify(currentCustom));
-        } catch {}
-
-        putCachedNapImmediate(newNap);
-        broadcastRealtimeEvent({ type: 'NAP_CREATED', nap: newNap });
-
-        // 2. Intentar guardar en backend
+        // 1. Guardar primero en backend (rechazar 400/403/409 sin crear fantasmas locales)
+        let createdNap = newNap;
         try {
           const res = await api.post('/naps', payload);
-          if (res.data.success && res.data.data) {
-            const serverNap: NapBox = {
+          if (res.data?.success && res.data?.data) {
+            createdNap = {
               ...newNap,
+              ...res.data.data,
               id_nap: res.data.data.id_nap || newNap.id_nap,
               puertos: res.data.data.puertos || newNap.puertos
             };
-            putCachedNapImmediate(serverNap);
-            onCreatedSuccess(serverNap);
-            onClose();
-            return;
           }
-        } catch (apiErr) {
+        } catch (apiErr: any) {
+          if (apiErr?.response) {
+            throw apiErr;
+          }
           console.warn('Backend no disponible al crear NAP, registrada localmente:', apiErr);
         }
 
-        onCreatedSuccess(newNap);
+        // 2. Persistencia local solo tras éxito del servidor o falla de red real
+        try {
+          const currentCustom = JSON.parse(localStorage.getItem('gpon_custom_naps') || '[]');
+          currentCustom.push(createdNap);
+          localStorage.setItem('gpon_custom_naps', JSON.stringify(currentCustom));
+        } catch {}
+
+        putCachedNapImmediate(createdNap);
+        broadcastRealtimeEvent({ type: 'NAP_CREATED', nap: createdNap });
+        onCreatedSuccess(createdNap);
       }
       onClose();
     } catch (err: any) {

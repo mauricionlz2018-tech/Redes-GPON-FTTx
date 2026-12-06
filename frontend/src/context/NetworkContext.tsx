@@ -49,10 +49,20 @@ export const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
         } catch (err: any) {
           console.error(`Error sincronizando item #${item.id}:`, err);
-          // Si el servidor indica conflicto (409) o ya se intentó 3 veces, descartar de la cola para no bloquear el botón Sync
-          if (err?.response?.status === 409 || err?.response?.status === 400 || (item.intentos && item.intentos >= 2)) {
+          // Si el servidor indica conflicto (409), error de validación (400/403) o ya se intentó 3 veces
+          const status = err?.response?.status;
+          if (status === 409 || status === 400 || status === 403 || (item.intentos && item.intentos >= 2)) {
             if (item.id) {
               await offlineDb.pending_mutations.delete(item.id);
+            }
+            if (status === 409 || status === 400 || status === 403) {
+              try {
+                localStorage.removeItem('gpon_cached_naps');
+              } catch {}
+              const reason = err?.response?.data?.message || `Conflicto HTTP ${status} al sincronizar cambio offline.`;
+              window.dispatchEvent(new CustomEvent('gpon-sync-conflict', {
+                detail: { tipo: item.tipo, status, message: reason }
+              }));
             }
           } else if (item.id) {
             await offlineDb.pending_mutations.update(item.id, {

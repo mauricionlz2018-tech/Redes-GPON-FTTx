@@ -403,6 +403,7 @@ const updateNapSchema = z.object({
   identificador: z.string().min(3).max(50).optional(),
   zona: z.string().min(2).max(100).optional(),
   direccion_texto: z.string().min(3).max(255).optional(),
+  total_puertos: z.union([z.literal(8), z.literal(16)]).optional(),
   coordenadas_gps: z.object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180)
@@ -433,7 +434,7 @@ export const updateNap = async (req: Request, res: Response) => {
       return;
     }
 
-    const { identificador, zona, direccion_texto, coordenadas_gps } = parseResult.data;
+    const { identificador, zona, direccion_texto, total_puertos, coordenadas_gps } = parseResult.data;
 
     if (identificador && identificador.trim().toUpperCase() !== nap.identificador.toUpperCase()) {
       const existing = await NapBox.findOne({ where: { identificador: identificador.trim().toUpperCase() } });
@@ -450,6 +451,37 @@ export const updateNap = async (req: Request, res: Response) => {
     if (zona !== undefined) nap.zona = zona.trim();
     if (direccion_texto !== undefined) nap.direccion_texto = direccion_texto.trim();
     if (coordenadas_gps !== undefined) nap.coordenadas_gps = coordenadas_gps;
+
+    if (total_puertos !== undefined && total_puertos !== nap.total_puertos) {
+      const existingPorts = await NapPort.findAll({ where: { id_nap: nap.id_nap } });
+      if (total_puertos < nap.total_puertos) {
+        const portsToRemove = existingPorts.filter((p) => p.indice_puerto > total_puertos);
+        const occupiedRemoved = portsToRemove.find((p) => p.estado === 'Ocupado');
+        if (occupiedRemoved) {
+          res.status(409).json({
+            success: false,
+            message: `No se puede reducir la capacidad a ${total_puertos} puertos porque el puerto #${occupiedRemoved.indice_puerto} está Ocupado.`
+          });
+          return;
+        }
+        const removeIds = portsToRemove.map((p) => p.id_puerto);
+        if (removeIds.length > 0) {
+          await NapPort.destroy({ where: { id_puerto: removeIds } });
+        }
+      } else {
+        const existingIndices = new Set(existingPorts.map((p) => p.indice_puerto));
+        const newPorts = [];
+        for (let idx = 1; idx <= total_puertos; idx++) {
+          if (!existingIndices.has(idx)) {
+            newPorts.push({ id_nap: nap.id_nap, indice_puerto: idx, estado: 'Libre' as const });
+          }
+        }
+        if (newPorts.length > 0) {
+          await NapPort.bulkCreate(newPorts);
+        }
+      }
+      nap.total_puertos = total_puertos;
+    }
 
     await nap.save();
 

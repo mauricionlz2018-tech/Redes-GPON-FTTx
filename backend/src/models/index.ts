@@ -33,25 +33,32 @@ NapPort.belongsTo(NapBox, { foreignKey: 'id_nap', as: 'caja_nap' });
 NapPort.hasOne(Client, { foreignKey: 'id_puerto_nap', as: 'cliente', onDelete: 'CASCADE' });
 Client.belongsTo(NapPort, { foreignKey: 'id_puerto_nap', as: 'puerto_nap' });
 
-// Sincronizar tablas de forma segura
-MileageLog.sync({ alter: false }).catch((err) => {
-  console.warn('Aviso: sincronización de tabla mileage_logs diferida:', err?.message);
-});
-InfrastructurePoste.sync({ alter: false }).catch((err) => {
-  console.warn('Aviso: sincronización de tabla infrastructure_postes diferida:', err?.message);
-});
-InfrastructureMufa.sync({ alter: false }).catch((err) => {
-  console.warn('Aviso: sincronización de tabla infrastructure_mufas diferida:', err?.message);
-});
-InfrastructureRoute.sync({ alter: false }).catch((err) => {
-  console.warn('Aviso: sincronización de tabla infrastructure_routes diferida:', err?.message);
-});
-InfrastructureGasa.sync({ alter: false }).catch((err) => {
-  console.warn('Aviso: sincronización de tabla infrastructure_gasas diferida:', err?.message);
-});
-PortLog.sync({ alter: false }).catch((err) => {
-  console.warn('Aviso: sincronización de tabla port_logs diferida:', err?.message);
-});
+// Sincronizar tablas núcleo y secundarias de forma ordenada y segura
+(async () => {
+  const coreModels = [User, OdfPanel, PonPort, FiberThread, NapBox, NapPort, Client];
+  for (const model of coreModels) {
+    try {
+      await model.sync({ alter: false });
+    } catch (err: any) {
+      console.warn(`Aviso: sincronización de tabla ${model.tableName} diferida:`, err?.message);
+    }
+  }
+  const secondaryModels = [
+    MileageLog,
+    InfrastructurePoste,
+    InfrastructureMufa,
+    InfrastructureRoute,
+    InfrastructureGasa,
+    PortLog
+  ];
+  for (const model of secondaryModels) {
+    try {
+      await model.sync({ alter: false });
+    } catch (err: any) {
+      console.warn(`Aviso: sincronización de tabla ${model.tableName} diferida:`, err?.message);
+    }
+  }
+})();
 
 export {
   sequelize,

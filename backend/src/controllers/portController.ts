@@ -409,6 +409,25 @@ export const updatePortStatus = async (req: Request, res: Response) => {
       transaction: t
     });
 
+    if (port.estado === 'Ocupado' || linkedClient) {
+      if (req.user?.rol === 'Tecnico') {
+        await t.rollback();
+        res.status(403).json({
+          success: false,
+          message: 'Acceso denegado: un técnico no puede modificar ni liberar un puerto ocupado.'
+        });
+        return;
+      }
+      if (nuevoEstado !== 'Ocupado') {
+        await t.rollback();
+        res.status(409).json({
+          success: false,
+          message: 'El puerto está Ocupado o tiene un abonado vinculado. Usa DELETE /puertos/:id/liberar primero.'
+        });
+        return;
+      }
+    }
+
     if (nuevoEstado === 'Ocupado' && !linkedClient) {
       await t.rollback();
       res.status(400).json({
@@ -419,14 +438,6 @@ export const updatePortStatus = async (req: Request, res: Response) => {
     }
 
     const previousState = port.estado;
-
-    // Si pasa de Ocupado a Libre / Dañado / En Mantenimiento, desvincular cliente para evitar registros huérfanos
-    if (nuevoEstado !== 'Ocupado' && linkedClient) {
-      await Client.destroy({
-        where: { id_puerto_nap: port.id_puerto },
-        transaction: t
-      });
-    }
 
     port.estado = nuevoEstado;
     await port.save({ transaction: t });

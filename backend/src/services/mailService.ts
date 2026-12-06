@@ -135,7 +135,8 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
     const response = await fetch(vercelMailerUrl, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'x-mailer-secret': process.env.MAILER_SECRET || ''
       },
       body: JSON.stringify({
         toEmail,

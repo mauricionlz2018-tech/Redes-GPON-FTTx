@@ -240,5 +240,27 @@ describe('GPON Backend API - Seguridad, RBAC y Concurrencia ACID', () => {
 
       expect(res.status).toBe(400);
     });
+
+    it('rechaza con 403 cuando un Tecnico intenta cambiar el estado de un puerto Ocupado', async () => {
+      mockPortState.estado = 'Ocupado';
+      const tecnicoToken = signTestToken('Tecnico');
+      const res = await request(app)
+        .patch(`/api/v1/puertos/${mockPortState.id_puerto}/estado`)
+        .set('Authorization', `Bearer ${tecnicoToken}`)
+        .send({ estado: 'Libre' });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('exige usar /liberar (409 Conflict) cuando Admin/Soporte intenta cambiar estado de puerto Ocupado', async () => {
+      mockPortState.estado = 'Ocupado';
+      const soporteToken = signTestToken('Soporte');
+      const res = await request(app)
+        .patch(`/api/v1/puertos/${mockPortState.id_puerto}/estado`)
+        .set('Authorization', `Bearer ${soporteToken}`)
+        .send({ estado: 'Libre' });
+
+      expect(res.status).toBe(409);
+    });
   });
 });
