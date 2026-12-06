@@ -131,7 +131,14 @@ export const ReportsPage: React.FC = () => {
   const totalNaps = naps.length;
   const totalPuertos = naps.reduce((acc, n) => acc + (n.total_puertos || 16), 0);
   const totalOcupados = naps.reduce((acc, n) => acc + (n.metricas?.ocupados || 0), 0);
-  const totalLibres = totalPuertos - totalOcupados;
+  const totalLibres = naps.reduce((acc, n) => {
+    if (typeof n.metricas?.libres === 'number') return acc + n.metricas.libres;
+    const cap = n.total_puertos || 16;
+    const occ = n.metricas?.ocupados || 0;
+    const dmg = n.metricas?.danados || 0;
+    const res = n.metricas?.reservados || 0;
+    return acc + Math.max(0, cap - occ - dmg - res);
+  }, 0);
   const saturacionGlobal = totalPuertos > 0 ? Math.round((totalOcupados / totalPuertos) * 100) : 0;
 
   // Estadísticas agrupadas por municipio
@@ -148,7 +155,11 @@ export const ReportsPage: React.FC = () => {
       const portsTotal = napList.reduce((acc, n) => acc + (n.total_puertos || 16), 0);
       const ocupados = napList.reduce((acc, n) => acc + (n.metricas?.ocupados || 0), 0);
       const danados = napList.reduce((acc, n) => acc + (n.metricas?.danados || 0), 0);
-      const libres = portsTotal - ocupados - danados;
+      const libres = napList.reduce((acc, n) => {
+        if (typeof n.metricas?.libres === 'number') return acc + n.metricas.libres;
+        const cap = n.total_puertos || 16;
+        return acc + Math.max(0, cap - (n.metricas?.ocupados || 0) - (n.metricas?.danados || 0) - (n.metricas?.reservados || 0));
+      }, 0);
       const saturacion = portsTotal > 0 ? Math.round((ocupados / portsTotal) * 100) : 0;
       return {
         municipio,

@@ -291,6 +291,7 @@ interface OltOdfLogicalModalProps {
   naps?: NapBox[];
   routes?: FiberRoute[];
   onSelectNapOnMap?: (nap: NapBox) => void;
+  onOdfUpdated?: () => void;
 }
 
 export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
@@ -299,7 +300,8 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
   odf,
   naps = [],
   routes = [],
-  onSelectNapOnMap
+  onSelectNapOnMap,
+  onOdfUpdated
 }) => {
   const { language } = useLanguage();
   const { user } = useAuth();
@@ -317,6 +319,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
       setReassigningPon(true);
       await api.patch(`/odf/naps/${id_nap}/pon`, { id_puerto_pon });
       await fetchRealOdf();
+      onOdfUpdated?.();
     } catch (err) {
       console.error('Error reasignando NAP a PON:', err);
     } finally {
@@ -410,6 +413,14 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
   // Mapeo Lógico Jerárquico de Puertos PON conectado a /api/v1/odf y nap.puerto_pon / id_puerto_pon
   const ponPortsData = useMemo(() => {
     const dbPons: any[] = Array.isArray(dbOdf?.puertos_pon) ? dbOdf.puertos_pon : [];
+    const authoritativeNapToPon = new Map<string, number>();
+    dbPons.forEach((p: any) => {
+      if (Array.isArray(p.cajas_nap)) {
+        p.cajas_nap.forEach((cn: any) => {
+          if (cn?.id_nap) authoritativeNapToPon.set(cn.id_nap, p.numero_puerto);
+        });
+      }
+    });
 
     const odfColors: Record<number, { name: string; bg: string }> = {
       1: { name: 'Azul', bg: 'bg-blue-600' },
@@ -429,13 +440,14 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
       const portNum = idx + 1;
       const dbPon = dbPons.find((p) => p.numero_puerto === portNum);
 
-      // Agrupar NAPs por su id_puerto_pon / puerto_pon real en BD (sin slice hardcoded)
+      // Agrupar NAPs priorizando la relación autoritativa de dbOdf (evita duplicados tras reasignar)
       const assignedNaps = sortedNaps.filter((n) => {
+        const authPortNum = authoritativeNapToPon.get(n.id_nap);
+        if (authPortNum !== undefined) {
+          return authPortNum === portNum;
+        }
         if (dbPon && n.id_puerto_pon === dbPon.id_puerto_pon) return true;
         if (n.puerto_pon?.numero_puerto === portNum) return true;
-        if (dbPon && Array.isArray(dbPon.cajas_nap)) {
-          return dbPon.cajas_nap.some((cn: any) => cn.id_nap === n.id_nap);
-        }
         return false;
       });
 

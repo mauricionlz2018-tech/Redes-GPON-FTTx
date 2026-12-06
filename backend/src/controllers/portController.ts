@@ -478,15 +478,21 @@ export const updatePortStatus = async (req: Request, res: Response) => {
   }
 };
 
+const uuidParamSchema = z.string().uuid();
+
 /**
  * Consultar bitácora de auditoría de un puerto específico
  */
 export const getPortLogs = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!uuidParamSchema.safeParse(id).success) {
+      res.status(400).json({ success: false, message: 'ID de puerto inválido (UUID requerido)' });
+      return;
+    }
     const logs = await PortLog.findAll({
       where: { id_puerto: id },
-      order: [['created_at', 'DESC']],
+      order: [['createdAt', 'DESC']],
       limit: 50
     });
     res.json({ success: true, data: logs });
@@ -501,9 +507,13 @@ export const getPortLogs = async (req: Request, res: Response) => {
 export const getNapPortLogs = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!uuidParamSchema.safeParse(id).success) {
+      res.status(400).json({ success: false, message: 'ID de caja NAP inválido (UUID requerido)' });
+      return;
+    }
     const logs = await PortLog.findAll({
       where: { id_nap: id },
-      order: [['created_at', 'DESC']],
+      order: [['createdAt', 'DESC']],
       limit: 100
     });
     res.json({ success: true, data: logs });

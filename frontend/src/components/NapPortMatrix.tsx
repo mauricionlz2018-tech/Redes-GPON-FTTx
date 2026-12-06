@@ -27,6 +27,7 @@ import { EditClientModal } from './EditClientModal';
 
 interface NapPortMatrixProps {
   nap: NapBox;
+  initialPortIndex?: number | null;
   onPortSelectToAssign: (port: NapPort) => void;
   onRefreshNap: () => void;
   onScrollToMap?: () => void;
@@ -36,6 +37,7 @@ interface NapPortMatrixProps {
 
 export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
   nap,
+  initialPortIndex,
   onPortSelectToAssign,
   onRefreshNap,
   onScrollToMap,
@@ -53,10 +55,21 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
   const [showAuditModal, setShowAuditModal] = useState<boolean>(false);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState<boolean>(false);
+  const [logsError, setLogsError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (initialPortIndex && Array.isArray(nap.puertos)) {
+      const targetPort = nap.puertos.find((p) => p.indice_puerto === initialPortIndex);
+      if (targetPort) {
+        setSelectedPort(targetPort);
+      }
+    }
+  }, [initialPortIndex, nap.id_nap]);
 
   const handleOpenAuditLogs = async () => {
     setShowAuditModal(true);
     setLoadingLogs(true);
+    setLogsError(null);
     try {
       const res = await api.get(`/naps/${nap.id_nap}/logs`);
       if (res.data?.success && Array.isArray(res.data.data)) {
@@ -64,8 +77,9 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
       } else {
         setAuditLogs([]);
       }
-    } catch {
+    } catch (err: any) {
       setAuditLogs([]);
+      setLogsError(err?.response?.data?.message || 'No se pudo consultar la bitácora en el servidor.');
     } finally {
       setLoadingLogs(false);
     }
@@ -408,6 +422,8 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
                   ? t('ports.occupied')
                   : selectedPort.estado === 'Dañado'
                   ? t('ports.damaged')
+                  : selectedPort.estado === 'En Mantenimiento'
+                  ? 'En Mantenimiento'
                   : t('ports.reserved')}
               </span>
             </div>
@@ -712,6 +728,8 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
             <div className="p-4 overflow-y-auto flex-1 space-y-2 text-xs">
               {loadingLogs ? (
                 <div className="py-8 text-center text-slate-500">Cargando bitácora...</div>
+              ) : logsError ? (
+                <div className="py-8 text-center text-red-500 font-medium">{logsError}</div>
               ) : auditLogs.length === 0 ? (
                 <div className="py-8 text-center text-slate-500">
                   No hay eventos registrados en la bitácora para esta caja NAP todavía.
@@ -735,7 +753,7 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
                         </span>
                       </div>
                       <span className="text-[10px] text-slate-400 font-mono">
-                        {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
+                        {(log.createdAt || log.created_at) ? new Date(log.createdAt || log.created_at).toLocaleString() : ''}
                       </span>
                     </div>
                     {log.detalle && (

@@ -74,6 +74,11 @@ vi.mock('../models', () => {
     },
     PortLog: {
       create: vi.fn(async (data: any) => data),
+      findAll: vi.fn(async (opts: any) => {
+        // Garantizar que ordena por createdAt (columna real de Sequelize) y no created_at
+        expect(opts?.order?.[0]?.[0]).toBe('createdAt');
+        return [{ id_log: 'log-1', indice_puerto: 5, accion: 'CAMBIO_ESTADO', createdAt: new Date().toISOString() }];
+      }),
       sync: vi.fn().mockResolvedValue(undefined)
     },
     MileageLog: { sync: vi.fn().mockResolvedValue(undefined) },
@@ -261,6 +266,31 @@ describe('GPON Backend API - Seguridad, RBAC y Concurrencia ACID', () => {
         .send({ estado: 'Libre' });
 
       expect(res.status).toBe(409);
+    });
+  });
+
+  describe('4. Bitácora de Auditoría (port_logs)', () => {
+    it('devuelve 200 y ordena por createdAt en GET /puertos/:id/logs y GET /naps/:id/logs', async () => {
+      const token = signTestToken('Tecnico');
+      const portRes = await request(app)
+        .get(`/api/v1/puertos/${mockPortState.id_puerto}/logs`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(portRes.status).toBe(200);
+      expect(Array.isArray(portRes.body.data)).toBe(true);
+
+      const napRes = await request(app)
+        .get(`/api/v1/naps/${mockPortState.id_nap}/logs`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(napRes.status).toBe(200);
+      expect(Array.isArray(napRes.body.data)).toBe(true);
+    });
+
+    it('rechaza con 400 Bad Request si :id no es un UUID válido en /logs', async () => {
+      const token = signTestToken('Soporte');
+      const res = await request(app)
+        .get('/api/v1/naps/no-es-uuid/logs')
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(400);
     });
   });
 });

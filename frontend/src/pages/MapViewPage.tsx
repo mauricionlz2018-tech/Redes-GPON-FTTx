@@ -82,6 +82,7 @@ import {
 export const MapViewPage: React.FC = () => {
   const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [initialPortIndex, setInitialPortIndex] = useState<number | null>(null);
   // Carga instantánea de NAPs desde caché local en 0ms (Deduplicación estricta para garantizar 26 NAPs exactas)
   const [naps, setNaps] = useState<NapBox[]>(() => {
     const cached = getCachedNapsSync();
@@ -1481,6 +1482,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
   // Soporte de enlace directo desde Padrón de Abonados (?nap=...&port=...)
   useEffect(() => {
     const napParam = searchParams.get('nap');
+    const portParam = searchParams.get('port');
     if (!napParam || naps.length === 0) return;
 
     const target = naps.find(
@@ -1497,6 +1499,12 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
         if (muniKey) setSelectedMunicipality(muniKey);
       }
       setSelectedNap(target);
+      if (portParam) {
+        const parsedPort = Number(portParam);
+        setInitialPortIndex(Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : null);
+      } else {
+        setInitialPortIndex(null);
+      }
       scrollToPortsPanel();
       setSearchParams({}, { replace: true });
     }
@@ -2360,6 +2368,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
             {selectedNap ? (
               <NapPortMatrix
                 nap={selectedNap}
+                initialPortIndex={initialPortIndex}
                 onPortSelectToAssign={(port) => setAssigningPort(port)}
                 onRefreshNap={refreshSelectedNap}
                 onScrollToMap={scrollToMap}
@@ -2567,6 +2576,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
         onClose={() => setIsOltModalOpen(false)}
         odf={odf}
         naps={naps}
+        onOdfUpdated={() => fetchData(false)}
         routes={[...troncalIxtJocRoutes, ...customRoutes].filter((r) => r && r.id_ruta && !isDeletedItem(r.id_ruta, deletedRouteIds))}
         onSelectNapOnMap={(nap) => {
           if (nap.coordenadas_gps) {

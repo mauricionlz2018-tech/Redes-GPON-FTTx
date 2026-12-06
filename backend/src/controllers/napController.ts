@@ -403,7 +403,7 @@ const updateNapSchema = z.object({
   identificador: z.string().min(3).max(50).optional(),
   zona: z.string().min(2).max(100).optional(),
   direccion_texto: z.string().min(3).max(255).optional(),
-  total_puertos: z.union([z.literal(8), z.literal(16)]).optional(),
+  total_puertos: z.number().int().min(8).max(32).optional(),
   coordenadas_gps: z.object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180)
