@@ -478,3 +478,37 @@ export const updatePortStatus = async (req: Request, res: Response) => {
   }
 };
 
+/**
+ * Consultar bitácora de auditoría de un puerto específico
+ */
+export const getPortLogs = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const logs = await PortLog.findAll({
+      where: { id_puerto: id },
+      order: [['created_at', 'DESC']],
+      limit: 50
+    });
+    res.json({ success: true, data: logs });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * Consultar bitácora de auditoría de todos los puertos de una caja NAP
+ */
+export const getNapPortLogs = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const logs = await PortLog.findAll({
+      where: { id_nap: id },
+      order: [['created_at', 'DESC']],
+      limit: 100
+    });
+    res.json({ success: true, data: logs });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+

@@ -71,7 +71,6 @@ const OLT_COPY = {
     splitLimit: 'Límite Físico de División',
     splitLimitVal: '1:128 Máx (1:8 × 1:16)',
     totalOnts: 'Abonados ONT Totales',
-    totalOntsVal: '255 ONTs Activas (Padrón Exacto)',
     ponTitle: 'Puertos GPON SFP (Tarjeta Slot 1) - Capacidad 128 ONTs/PON',
     ponHint: 'Selecciona un puerto PON para ver su carga',
     logicalDetail: 'Detalle Lógico de',
@@ -158,7 +157,6 @@ const OLT_COPY = {
     splitLimit: 'Physical Split Limit',
     splitLimitVal: '1:128 Max (1:8 × 1:16)',
     totalOnts: 'Total ONT Subscribers',
-    totalOntsVal: '255 Active ONTs (Exact Registry)',
     ponTitle: 'GPON SFP Ports (Slot 1 Board) - Capacity 128 ONTs/PON',
     ponHint: 'Select a PON port to inspect its load',
     logicalDetail: 'Logical Detail for',
@@ -245,7 +243,6 @@ const OLT_COPY = {
     splitLimit: 'Limite Físico de Divisão',
     splitLimitVal: '1:128 Máx (1:8 × 1:16)',
     totalOnts: 'Assinantes ONT Totais',
-    totalOntsVal: '255 ONTs Ativas (Cadastro Exato)',
     ponTitle: 'Portas GPON SFP (Placa Slot 1) - Capacidade 128 ONTs/PON',
     ponHint: 'Selecione uma porta PON para ver sua carga',
     logicalDetail: 'Detalhe Lógico de',
@@ -310,6 +307,36 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
   const [activeTab, setActiveTab] = useState<'trace' | 'olt' | 'odf' | 'budget'>('trace');
   const [dbOdf, setDbOdf] = useState<any | null>(null);
   const [updatingThreadId, setUpdatingThreadId] = useState<string | null>(null);
+  const [reassigningPon, setReassigningPon] = useState<boolean>(false);
+  const [updatingPonId, setUpdatingPonId] = useState<string | null>(null);
+  const canEditOdf = user?.rol === 'Admin' || user?.rol === 'Soporte';
+
+  const handleReassignNapPon = async (id_nap: string, id_puerto_pon: string) => {
+    if (!canEditOdf || !id_puerto_pon) return;
+    try {
+      setReassigningPon(true);
+      await api.patch(`/odf/naps/${id_nap}/pon`, { id_puerto_pon });
+      await fetchRealOdf();
+    } catch (err) {
+      console.error('Error reasignando NAP a PON:', err);
+    } finally {
+      setReassigningPon(false);
+    }
+  };
+
+  const handleAdjustPonTx = async (id_puerto_pon: string, currentTx: number, delta: number) => {
+    if (!canEditOdf || !id_puerto_pon) return;
+    const nextTx = Number(Math.min(10, Math.max(0, currentTx + delta)).toFixed(2));
+    try {
+      setUpdatingPonId(id_puerto_pon);
+      await api.patch(`/odf/pon/${id_puerto_pon}`, { potencia_tx_dbm: nextTx });
+      await fetchRealOdf();
+    } catch (err) {
+      console.error('Error actualizando potencia PON:', err);
+    } finally {
+      setUpdatingPonId(null);
+    }
+  };
 
   const fetchRealOdf = async () => {
     try {
@@ -803,6 +830,23 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                       ))}
                     </select>
 
+                    {targetNap?.identificador && canEditOdf && assignedPonForTargetNap?.id_puerto_pon && (
+                      <select
+                        aria-label="Puerto PON asignado"
+                        value={assignedPonForTargetNap.id_puerto_pon}
+                        disabled={reassigningPon}
+                        onChange={(e) => handleReassignNapPon(targetNap.id_nap, e.target.value)}
+                        className="text-xs font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2 py-1.5 text-indigo-800 dark:text-indigo-200 cursor-pointer disabled:opacity-50"
+                        title="Reasignar Caja NAP a otro Puerto PON en PostgreSQL"
+                      >
+                        {ponPortsData.filter((p) => p.id_puerto_pon).map((p) => (
+                          <option key={p.id_puerto_pon!} value={p.id_puerto_pon!}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
                     {targetNap && onSelectNapOnMap && (
                       <button
                         type="button"
@@ -860,7 +904,7 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     <text x="530" y="59" textAnchor="middle" fontSize="10" fill="#047857">Split 1:16</text>
 
                     <rect x="630" y="20" width="135" height="56" rx="10" fill="#faf5ff" stroke="#9333ea" strokeWidth="1.5" />
-                    <text x="697" y="42" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#581c87">{targetNap?.metricas?.ocupados || 0}/16 ONTs</text>
+                    <text x="697" y="42" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#581c87">{targetNap?.metricas?.ocupados ?? 0}/{targetNap?.total_puertos ?? 16} ONTs</text>
                     <text x="697" y="59" textAnchor="middle" fontSize="10" fill="#7e22ce">Rx: {opticalBudgetForTargetNap.rxDown} dBm</text>
                   </svg>
                 </div>
@@ -963,10 +1007,10 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                       </span>
                     </div>
                     <div className="font-bold text-slate-900 dark:text-white pt-0.5">
-                      {targetNap?.metricas?.ocupados || 14}/16 {copy.subscribers}
+                      {targetNap?.metricas?.ocupados ?? 0}/{targetNap?.total_puertos ?? 16} {copy.subscribers}
                     </div>
                     <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                      {copy.saturation} <strong>{targetNap?.metricas?.porcentajeSaturacion || 88}%</strong>
+                      {copy.saturation} <strong>{targetNap?.metricas?.porcentajeSaturacion ?? 0}%</strong>
                     </div>
                     <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold pt-1 border-t border-slate-100 dark:border-slate-700/60">
                       {copy.rxDown} {opticalBudgetForTargetNap.rxDown} dBm ({copy.marginLabel} +{opticalBudgetForTargetNap.margenDown} dB)
@@ -1120,8 +1164,30 @@ export const OltOdfLogicalModal: React.FC<OltOdfLogicalModalProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-xs flex-wrap">
-                    <span className="bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-md font-mono text-slate-700 dark:text-slate-300">
-                      {copy.txPowerLabel} +{activePon.txPower.toFixed(2)} dBm
+                    <span className="bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-md font-mono text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <span>{copy.txPowerLabel} +{activePon.txPower.toFixed(2)} dBm</span>
+                      {canEditOdf && activePon.id_puerto_pon && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={updatingPonId === activePon.id_puerto_pon}
+                            onClick={() => handleAdjustPonTx(activePon.id_puerto_pon!, activePon.txPower, -0.5)}
+                            className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer disabled:opacity-50"
+                            title="Reducir Tx 0.5 dBm"
+                          >
+                            -0.5
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingPonId === activePon.id_puerto_pon}
+                            onClick={() => handleAdjustPonTx(activePon.id_puerto_pon!, activePon.txPower, 0.5)}
+                            className="px-1.5 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer disabled:opacity-50"
+                            title="Aumentar Tx 0.5 dBm"
+                          >
+                            +0.5
+                          </button>
+                        </>
+                      )}
                     </span>
                     <span className="bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 px-2.5 py-1 rounded-md font-semibold">
                       {activePon.activeOnts}/128 ONTs ({activePon.utilizationPct}% {copy.utilization})

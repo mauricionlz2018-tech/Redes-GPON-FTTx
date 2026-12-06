@@ -14,7 +14,7 @@ import {
 } from '../controllers/authController';
 import { listOdfs, getOdfById, updateFiberThread, updatePonPort, assignNapToPon } from '../controllers/odfController';
 import { listNaps, getNapById, updateGpsCoordinates, createNap, updateNap, deleteNap } from '../controllers/napController';
-import { assignPort, releasePort, updatePortStatus } from '../controllers/portController';
+import { assignPort, releasePort, updatePortStatus, getPortLogs, getNapPortLogs } from '../controllers/portController';
 import { listClients, getClientById, updateClient } from '../controllers/clientController';
 import { generateSaturationReport } from '../controllers/reportController';
 import { listMileageLogs, createMileageLog, deleteMileageLog } from '../controllers/mileageController';
@@ -109,6 +109,10 @@ router.delete('/puertos/:id/liberar', authenticateToken, requireRoles(['Admin', 
 
 // Modificar estado de puerto (Libre, Ocupado, Reservado, Dañado, En Mantenimiento): Permitido para Técnico, Soporte y Admin
 router.patch('/puertos/:id/estado', authenticateToken, requireRoles(['Admin', 'Soporte', 'Tecnico']), writeLimiter, updatePortStatus);
+
+// Consultar bitácora de auditoría (port_logs) por puerto o por caja NAP
+router.get('/puertos/:id/logs', authenticateToken, getPortLogs);
+router.get('/naps/:id/logs', authenticateToken, getNapPortLogs);
 
 // ============================
 // Rutas de Clientes Abonados

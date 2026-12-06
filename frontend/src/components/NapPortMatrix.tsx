@@ -50,6 +50,26 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
   const [isEditClientModalOpen, setIsEditClientModalOpen] = useState<boolean>(false);
   const [rbacError, setRbacError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [showAuditModal, setShowAuditModal] = useState<boolean>(false);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState<boolean>(false);
+
+  const handleOpenAuditLogs = async () => {
+    setShowAuditModal(true);
+    setLoadingLogs(true);
+    try {
+      const res = await api.get(`/naps/${nap.id_nap}/logs`);
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        setAuditLogs(res.data.data);
+      } else {
+        setAuditLogs([]);
+      }
+    } catch {
+      setAuditLogs([]);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
 
   const ports = nap.puertos || [];
 
@@ -234,6 +254,16 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
               <span className="truncate">{t('matrix.backToMap')}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleOpenAuditLogs}
+            className="flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2 py-1.5 rounded-lg transition-all shadow-xs active:scale-95 cursor-pointer min-w-0"
+            title="Ver bitácora de auditoría de puertos"
+          >
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Bitácora</span>
+          </button>
 
           {onDeleteNapRequest && (
             <button
@@ -653,6 +683,76 @@ export const NapPortMatrix: React.FC<NapPortMatrixProps> = ({
             onRefreshNap();
           }}
         />
+      )}
+
+      {/* Modal de Bitácora de Auditoría (port_logs) */}
+      {showAuditModal && (
+        <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Clock className="w-5 h-5 text-sky-600 dark:text-sky-400" />
+                <div>
+                  <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                    Bitácora de Auditoría — {nap.identificador}
+                  </h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Historial persistente de asignaciones, liberaciones y cambios de estado
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAuditModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex-1 space-y-2 text-xs">
+              {loadingLogs ? (
+                <div className="py-8 text-center text-slate-500">Cargando bitácora...</div>
+              ) : auditLogs.length === 0 ? (
+                <div className="py-8 text-center text-slate-500">
+                  No hay eventos registrados en la bitácora para esta caja NAP todavía.
+                </div>
+              ) : (
+                auditLogs.map((log: any) => (
+                  <div
+                    key={log.id_log}
+                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sky-700 dark:text-sky-400">
+                          Puerto #{log.indice_puerto}
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200">
+                          {log.accion}
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                          {log.estado_anterior} &rarr; {log.estado_nuevo}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
+                      </span>
+                    </div>
+                    {log.detalle && (
+                      <p className="text-[11px] text-slate-700 dark:text-slate-300">{log.detalle}</p>
+                    )}
+                    <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 pt-0.5">
+                      <span>Responsable: <strong>{log.usuario_responsable}</strong></span>
+                      {log.numero_cliente && (
+                        <span>Cliente: <strong className="font-mono">{log.numero_cliente}</strong></span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
