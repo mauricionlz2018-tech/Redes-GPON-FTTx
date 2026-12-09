@@ -565,7 +565,8 @@ export const en = {
       "modelInline": "Inline",
       "modelDome": "Dome / Torpedo",
       "cancel": "Cancel",
-      "save": "Save Splice Enclosure",
+      "save": "Save Splice Enclosure"
+    },
     "editClient": {
       "title": "Edit Subscriber Details",
       "subtitle": "Correction of technical and contract parameters for connected client",
@@ -638,6 +639,5 @@ export const en = {
       "saveChanges": "Save Changes",
       "errName": "Please enter a name for the route"
     }
-  }
   }
 };

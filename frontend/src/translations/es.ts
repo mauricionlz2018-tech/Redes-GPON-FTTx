@@ -565,7 +565,8 @@ export const es = {
       "modelInline": "En línea (Inline)",
       "modelDome": "Domo / Torpedo",
       "cancel": "Cancelar",
-      "save": "Guardar Mufa",
+      "save": "Guardar Mufa"
+    },
     "editClient": {
       "title": "Editar Datos del Abonado",
       "subtitle": "Corrección de datos técnicos y de contrato del cliente conectado",
@@ -638,6 +639,5 @@ export const es = {
       "saveChanges": "Guardar Cambios",
       "errName": "Por favor introduce un nombre para la ruta"
     }
-  }
   }
 };

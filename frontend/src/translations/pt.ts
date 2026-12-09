@@ -565,7 +565,8 @@ export const pt = {
       "modelInline": "Em Linha (Inline)",
       "modelDome": "Domo / Torpedo",
       "cancel": "Cancelar",
-      "save": "Salvar Mufa",
+      "save": "Salvar Mufa"
+    },
     "editClient": {
       "title": "Editar Dados do Assinante",
       "subtitle": "Correção de dados técnicos e de contrato do cliente conectado",
@@ -638,6 +639,5 @@ export const pt = {
       "saveChanges": "Salvar Alterações",
       "errName": "Por favor informe um nome para a rota"
     }
-  }
   }
 };
