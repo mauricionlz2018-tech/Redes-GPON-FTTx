@@ -292,6 +292,7 @@ export const es = {
     "municipalitiesModalTitle": "Distribución de Cajas NAP por Municipio",
     "municipalitiesModalSubtitle": "Desglose territorial de infraestructura óptica pasiva desplegada",
     "municipality": "Municipio",
+    "allMunicipalities": "Todos los Municipios",
     "napsCount": "{count} cajas",
     "activeSubscribers": "Abonados Activos",
     "filterByMunicipality": "Filtrar en Matriz",

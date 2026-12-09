@@ -292,6 +292,7 @@ export const en = {
     "municipalitiesModalTitle": "NAP Box Distribution by Municipality",
     "municipalitiesModalSubtitle": "Territorial breakdown of deployed passive optical infrastructure",
     "municipality": "Municipality",
+    "allMunicipalities": "All Municipalities",
     "napsCount": "{count} boxes",
     "activeSubscribers": "Active Subscribers",
     "filterByMunicipality": "Filter in Matrix",

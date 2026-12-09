@@ -292,6 +292,7 @@ export const pt = {
     "municipalitiesModalTitle": "Distribuição de Caixas NAP por Município",
     "municipalitiesModalSubtitle": "Detalhamento territorial da infraestrutura óptica passiva implantada",
     "municipality": "Município",
+    "allMunicipalities": "Todos os Municípios",
     "napsCount": "{count} caixas",
     "activeSubscribers": "Assinantes Ativos",
     "filterByMunicipality": "Filtrar na Matriz",
