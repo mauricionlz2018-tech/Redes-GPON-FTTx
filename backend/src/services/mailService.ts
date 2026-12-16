@@ -37,7 +37,13 @@ function createTransporter() {
     },
     connectionTimeout: 8000,
     greetingTimeout: 8000,
-    socketTimeout: 12000
+    socketTimeout: 12000,
+    ...({
+      family: 4,
+      lookup: (hostname: string, _opts: any, cb: any) => {
+        dns.lookup(hostname, { family: 4 }, cb);
+      }
+    } as any)
   });
 }
 
@@ -138,7 +144,11 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
   const smtpUser = (process.env.SMTP_USER || '').trim();
   const smtpPass = (process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
   const mailerSecret = (process.env.MAILER_SECRET || '').trim();
-  const isLocalDev = process.env.NODE_ENV !== 'production';
+  const isCloud = Boolean(
+    process.env.RENDER ||
+    process.env.RENDER_EXTERNAL_URL ||
+    process.env.NODE_ENV === 'production'
+  );
 
   const tryDirectSmtp = async (): Promise<{ success: boolean; message: string } | null> => {
     const transporter = createTransporter();
@@ -209,19 +219,24 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
   };
 
   // En entorno local probar primero SMTP directo con backend/.env (evita depender de Vercel)
-  if (isLocalDev) {
+  if (!isCloud) {
     const directRes = await tryDirectSmtp();
     if (directRes?.success) return directRes;
     const relayRes = await tryVercelRelay();
     if (relayRes?.success) return relayRes;
     if (directRes) return directRes;
   } else {
-    // En la nube (Render Free bloquea puertos SMTP 465/587): intentar primero Relay HTTPS (443) y luego SMTP directo
+    // En la nube (Render Free bloquea puertos SMTP 465/587): intentar primero Relay HTTPS (443) y luego SMTP directo IPv4
     const relayRes = await tryVercelRelay();
     if (relayRes?.success) return relayRes;
     const directRes = await tryDirectSmtp();
     if (directRes?.success) return directRes;
-    if (directRes && !directRes.message.includes('ETIMEDOUT') && !directRes.message.includes('ECONNREFUSED')) {
+    if (
+      directRes &&
+      !directRes.message.includes('ETIMEDOUT') &&
+      !directRes.message.includes('ECONNREFUSED') &&
+      !directRes.message.includes('ENETUNREACH')
+    ) {
       return directRes;
     }
   }

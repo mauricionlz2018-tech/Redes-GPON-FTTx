@@ -1,4 +1,9 @@
+const dns = require('dns');
 const nodemailer = require('nodemailer');
+
+if (dns.setDefaultResultOrder) {
+  dns.setDefaultResultOrder('ipv4first');
+}
 
 module.exports = async function handler(req, res) {
   const allowedOrigin = process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
@@ -37,6 +42,10 @@ module.exports = async function handler(req, res) {
       host: 'smtp.gmail.com',
       port: 465,
       secure: true,
+      family: 4,
+      lookup: (hostname, _opts, cb) => {
+        dns.lookup(hostname, { family: 4 }, cb);
+      },
       auth: {
         user: smtpUser,
         pass: smtpPass
