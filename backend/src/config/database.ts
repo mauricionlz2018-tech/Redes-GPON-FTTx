@@ -1,6 +1,8 @@
+import path from 'path';
 import { Sequelize } from 'sequelize';
 import dotenv from 'dotenv';
 
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config();
 
 const dbHost = process.env.DB_HOST || 'localhost';

@@ -20,21 +20,23 @@ module.exports = async function handler(req, res) {
     return res.status(401).json({ success: false, message: 'No autorizado' });
   }
 
-  const { toEmail, userName, resetCode, htmlContent } = req.body || {};
+  const { toEmail, userName, resetCode, htmlContent, smtpUser: bodyUser, smtpPass: bodyPass } = req.body || {};
 
   if (!toEmail || !resetCode) {
     return res.status(400).json({ success: false, message: 'toEmail y resetCode son requeridos' });
   }
 
-  const smtpUser = (process.env.SMTP_USER || '').trim();
-  const smtpPass = (process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
+  const smtpUser = (process.env.SMTP_USER || bodyUser || '').trim();
+  const smtpPass = (process.env.SMTP_PASS || bodyPass || '').trim().replace(/\s+/g, '');
   if (!smtpUser || !smtpPass) {
     return res.status(503).json({ success: false, message: 'Servicio SMTP no configurado en el servidor' });
   }
 
   try {
     const transporter = nodemailer.createTransport({
-      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
       auth: {
         user: smtpUser,
         pass: smtpPass

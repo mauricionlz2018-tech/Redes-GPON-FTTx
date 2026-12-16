@@ -1,5 +1,10 @@
+import path from 'path';
 import dns from 'dns';
+import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+dotenv.config();
 
 // Forzar resolución IPv4 primero para evitar error ENETUNREACH en contenedores Linux/Render/Docker sin IPv6
 if (dns.setDefaultResultOrder) {
@@ -13,7 +18,7 @@ export interface SendRecoveryEmailOptions {
   resetLink?: string;
 }
 
-// Configuración del transporte SMTP con soporte específico para Gmail sobre IPv4
+// Configuración del transporte SMTP con soporte específico para Gmail sobre IPv4 (SSL 465 con timeouts acotados)
 function createTransporter() {
   const user = (process.env.SMTP_USER || '').trim();
   const pass = (process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
@@ -23,11 +28,16 @@ function createTransporter() {
   }
 
   return nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
     auth: {
       user,
       pass
-    }
+    },
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000
   });
 }
 
@@ -125,78 +135,104 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
 </html>
 `;
 
-  // 1. MÉTODO PRIORITARIO EN LA NUBE: Enviar por HTTPS a través de Vercel Serverless Function
-  // El puerto 443 (HTTPS) NUNCA es bloqueado por Render ni por firewalls en la nube
-  try {
-    const vercelMailerUrl = process.env.VERCEL_MAILER_URL || 'https://redes-gpon-ft-txs.vercel.app/api/send-mail';
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+  const smtpUser = (process.env.SMTP_USER || '').trim();
+  const smtpPass = (process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
+  const mailerSecret = (process.env.MAILER_SECRET || '').trim();
+  const isLocalDev = process.env.NODE_ENV !== 'production';
 
-    const response = await fetch(vercelMailerUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-mailer-secret': process.env.MAILER_SECRET || ''
-      },
-      body: JSON.stringify({
-        toEmail,
-        userName,
-        resetCode,
-        htmlContent
-      }),
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
+  const tryDirectSmtp = async (): Promise<{ success: boolean; message: string } | null> => {
+    const transporter = createTransporter();
+    if (!transporter) return null;
 
-    if (response.ok) {
-      const data: any = await response.json();
-      if (data.success) {
+    try {
+      await transporter.sendMail({
+        from: fromAddress,
+        to: toEmail,
+        subject: `Código de Seguridad (${resetCode}) - GPON Telecom`,
+        text: `Hola ${userName},\n\nTu código de recuperación para GPON Telecom es: ${resetCode}\nEste código tiene una vigencia estricta de 3 minutos.\n\nSi no realizaste esta solicitud, ignora este mensaje.`,
+        html: htmlContent
+      });
+
+      console.log(`[SMTP Directo] Correo de recuperación enviado satisfactoriamente a: ${toEmail}`);
+      return {
+        success: true,
+        message: `Código enviado satisfactoriamente a ${toEmail}. Revisa tu bandeja de entrada o carpeta de spam.`
+      };
+    } catch (error: any) {
+      console.error('[SMTP ERROR] Error al enviar correo vía Gmail:', error);
+      let detail = error.message || 'Error al comunicarse con el servidor de correo.';
+      if (detail.includes('Invalid login') || detail.includes('Username and Password not accepted') || detail.includes('535-5.7.8')) {
+        detail = 'Credenciales de Gmail incorrectas. Recuerda usar una "Contraseña de aplicación" de 16 caracteres de Google.';
+      }
+      return { success: false, message: detail };
+    }
+  };
+
+  let relayErrorDetail = '';
+  const tryVercelRelay = async (): Promise<{ success: boolean; message: string } | null> => {
+    try {
+      const vercelMailerUrl = process.env.VERCEL_MAILER_URL || 'https://redes-gpon-ft-txs.vercel.app/api/send-mail';
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+      const response = await fetch(vercelMailerUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-mailer-secret': mailerSecret
+        },
+        body: JSON.stringify({
+          toEmail,
+          userName,
+          resetCode,
+          htmlContent,
+          ...(mailerSecret && smtpUser && smtpPass ? { smtpUser, smtpPass } : {})
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+
+      const data: any = await response.json().catch(() => ({}));
+      if (response.ok && data?.success) {
         console.log(`[Vercel Relay HTTPS] Correo enviado satisfactoriamente a: ${toEmail}`);
         return {
           success: true,
           message: `Código enviado satisfactoriamente a ${toEmail}. Revisa tu bandeja de entrada o carpeta de spam.`
         };
       }
+      relayErrorDetail = data?.message ? `Relay HTTP ${response.status}: ${data.message}` : `Relay HTTP ${response.status}`;
+    } catch (err: any) {
+      relayErrorDetail = err?.message || 'Fallo de red hacia relay HTTPS';
+      console.warn('[Vercel Relay HTTPS info]:', relayErrorDetail);
     }
-  } catch (err: any) {
-    console.warn('[Vercel Relay HTTPS info]:', err.message);
-  }
+    return null;
+  };
 
-  // 2. MÉTODO DIRECTO / LOCAL: Enviar mediante Nodemailer SMTP nativo
-  const transporter = createTransporter();
-
-  if (!transporter) {
-    const errorMsg = 'El servidor no tiene configurada la contraseña de aplicación de Gmail (SMTP_PASS) en backend/.env.';
-    console.error(`[SMTP ERROR] ${errorMsg}`);
-    return {
-      success: false,
-      message: errorMsg
-    };
-  }
-
-  try {
-    await transporter.sendMail({
-      from: fromAddress,
-      to: toEmail,
-      subject: `Código de Seguridad (${resetCode}) - GPON Telecom`,
-      text: `Hola ${userName},\n\nTu código de recuperación para GPON Telecom es: ${resetCode}\nEste código tiene una vigencia estricta de 3 minutos.\n\nSi no realizaste esta solicitud, ignora este mensaje.`,
-      html: htmlContent
-    });
-
-    console.log(`[SMTP Directo] Correo de recuperación enviado satisfactoriamente a: ${toEmail}`);
-    return {
-      success: true,
-      message: `Código enviado satisfactoriamente a ${toEmail}. Revisa tu bandeja de entrada o carpeta de spam.`
-    };
-  } catch (error: any) {
-    console.error('[SMTP ERROR] Error al enviar correo vía Gmail:', error);
-    let detail = error.message || 'Error al comunicarse con el servidor de correo.';
-    if (detail.includes('Invalid login') || detail.includes('Username and Password not accepted') || detail.includes('535-5.7.8')) {
-      detail = 'Credenciales de Gmail incorrectas. Recuerda que debes usar una "Contraseña de aplicación" de 16 caracteres generada desde tu cuenta de Google.';
+  // En entorno local probar primero SMTP directo con backend/.env (evita depender de Vercel)
+  if (isLocalDev) {
+    const directRes = await tryDirectSmtp();
+    if (directRes?.success) return directRes;
+    const relayRes = await tryVercelRelay();
+    if (relayRes?.success) return relayRes;
+    if (directRes) return directRes;
+  } else {
+    // En la nube (Render Free bloquea puertos SMTP 465/587): intentar primero Relay HTTPS (443) y luego SMTP directo
+    const relayRes = await tryVercelRelay();
+    if (relayRes?.success) return relayRes;
+    const directRes = await tryDirectSmtp();
+    if (directRes?.success) return directRes;
+    if (directRes && !directRes.message.includes('ETIMEDOUT') && !directRes.message.includes('ECONNREFUSED')) {
+      return directRes;
     }
-    return {
-      success: false,
-      message: detail
-    };
   }
+
+  const missingCloudVars = !smtpUser || !smtpPass;
+  const errorMsg = missingCloudVars
+    ? 'Falta configurar SMTP_USER, SMTP_PASS y MAILER_SECRET en las variables de entorno del servidor (Render y Vercel), o en backend/.env si ejecutas en local.'
+    : `No se pudo despachar el correo (${relayErrorDetail || 'puerto SMTP bloqueado en servidor cloud'}). Verifica MAILER_SECRET en Render y Vercel.`;
+  console.error(`[SMTP ERROR] ${errorMsg}`);
+  return {
+    success: false,
+    message: errorMsg
+  };
 }
