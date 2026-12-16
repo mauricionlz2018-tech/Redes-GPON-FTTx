@@ -414,13 +414,32 @@ export const forgotPassword = async (req: Request, res: Response) => {
       return;
     }
 
+    const cleanEmail = user.credencial_acceso.includes('@')
+      ? user.credencial_acceso.trim().toLowerCase()
+      : `${user.credencial_acceso.trim().toLowerCase()}@gpontelecom.com.mx`;
+
+    // Evitar rebotes SMTP hacia dominios internos/demo sin buzón real
+    if (cleanEmail.endsWith('@gpon.com') || cleanEmail.endsWith('@gpontelecom.local')) {
+      res.status(400).json({
+        success: false,
+        message: 'Las cuentas institucionales de demostración (@gpon.com) deben ser restablecidas por un Administrador.'
+      });
+      return;
+    }
+
+    // Cooldown anti-bot por cuenta: máximo 1 correo cada 60 segundos por usuario
+    const existingToken = recoveryTokens.get(user.id_usuario);
+    if (existingToken && existingToken.expiresAt - Date.now() > 2 * 60 * 1000) {
+      res.status(429).json({
+        success: false,
+        message: 'Ya se envió un código de seguridad hace menos de 1 minuto. Revisa tu bandeja o espera 60 segundos.'
+      });
+      return;
+    }
+
     // Generar código de 6 dígitos aleatorio
     const randomCode = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = Date.now() + 3 * 60 * 1000; // 3 minutos de duración estricta
-
-    const cleanEmail = user.credencial_acceso.includes('@')
-      ? user.credencial_acceso
-      : `${user.credencial_acceso}@gpontelecom.com.mx`;
 
     recoveryTokens.set(user.id_usuario, {
       code: randomCode,

@@ -194,9 +194,7 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
         body: JSON.stringify({
           toEmail,
           userName,
-          resetCode,
-          htmlContent,
-          ...(mailerSecret && smtpUser && smtpPass ? { smtpUser, smtpPass } : {})
+          resetCode
         }),
         signal: controller.signal
       });
