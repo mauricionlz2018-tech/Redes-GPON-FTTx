@@ -2393,16 +2393,27 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
                         {t('map.selectMunicipalityFirst')}
                       </p>
                       <div className="flex flex-wrap justify-center gap-1.5">
-                        {MUNICIPALITIES_DATA.slice(0, 3).map((m) => (
-                          <button
-                            key={m.key}
-                            type="button"
-                            onClick={() => handleSelectMunicipality(m.key)}
-                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-600 hover:text-white transition-colors cursor-pointer"
-                          >
-                            {m.name}
-                          </button>
-                        ))}
+                        {(() => {
+                          const withCounts = MUNICIPALITIES_DATA.map((m) => ({
+                            ...m,
+                            count: naps.filter((n) => isNapInSelectedMunicipality(n, m.key)).length
+                          }));
+                          const activeMunis = withCounts.filter((m) => m.count > 0);
+                          const listToRender = activeMunis.length > 0 ? activeMunis : withCounts;
+                          return listToRender.map((m) => (
+                            <button
+                              key={m.key}
+                              type="button"
+                              onClick={() => handleSelectMunicipality(m.key)}
+                              className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-600 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <span>{m.name}</span>
+                              {m.count > 0 && (
+                                <span className="text-[10px] opacity-80 font-mono">({m.count})</span>
+                              )}
+                            </button>
+                          ));
+                        })()}
                       </div>
                     </div>
                   ) : (

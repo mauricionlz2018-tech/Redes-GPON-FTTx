@@ -1,6 +1,8 @@
 import React from 'react';
 import { X, MapPin, Server, Users, BarChart3, ChevronRight, CheckCircle2, AlertTriangle, Layers } from 'lucide-react';
 import { NapBox } from '../types';
+import { MUNICIPALITIES_DATA } from '../data/municipalitiesBoundaries';
+import { resolveMunicipalityKeyForPoint } from '../utils/municipalityFilter';
 import { useLanguage } from '../context/LanguageContext';
 
 export interface MunicipalityStat {
@@ -23,6 +25,19 @@ export function getMunicipalityFromNap(nap: NapBox): string {
 
   const combined = `${nap.zona || ''} ${nap.direccion_texto || ''} ${nap.identificador || ''}`.toLowerCase();
 
+  if (combined.includes('jiquipilco') || combined.includes('jiq-') || combined.includes('jiq ')) {
+    return 'Jiquipilco';
+  }
+  if (
+    combined.includes('san felipe del progreso') ||
+    combined.includes('san felipe') ||
+    combined.includes('sfp-')
+  ) {
+    return 'San Felipe del Progreso';
+  }
+  if (combined.includes('acambay') || combined.includes('dongu')) {
+    return 'Acambay / Dongu';
+  }
   if (combined.includes('jocotitlan') || combined.includes('jocotitlán') || combined.includes('joc-') || combined.includes('joc ')) {
     return 'Jocotitlán';
   }
@@ -46,6 +61,12 @@ export function getMunicipalityFromNap(nap: NapBox): string {
     combined.includes('guadalupe')
   ) {
     return 'San José del Rincón';
+  }
+
+  if (nap.coordenadas_gps && typeof nap.coordenadas_gps.lat === 'number' && typeof nap.coordenadas_gps.lng === 'number') {
+    const key = resolveMunicipalityKeyForPoint(nap.coordenadas_gps.lat, nap.coordenadas_gps.lng);
+    const found = MUNICIPALITIES_DATA.find((m) => m.key === key);
+    if (found) return found.name;
   }
 
   if (nap.zona && nap.zona.includes('-')) {

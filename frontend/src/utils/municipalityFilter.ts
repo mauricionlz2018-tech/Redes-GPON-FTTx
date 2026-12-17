@@ -142,5 +142,12 @@ export function isNapInSelectedMunicipality(
   if (nap.coordenadas_gps && typeof nap.coordenadas_gps.lat === 'number' && typeof nap.coordenadas_gps.lng === 'number') {
     return isPointInSelectedMunicipality(nap.coordenadas_gps.lat, nap.coordenadas_gps.lng, selectedMunicipality);
   }
+  const muni = MUNICIPALITIES_DATA.find((m) => m.key === selectedMunicipality);
+  if (muni) {
+    const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const combined = norm(`${nap.zona || ''} ${nap.direccion_texto || ''} ${nap.identificador || ''}`);
+    const targetName = norm(muni.name.split('/')[0].trim());
+    if (targetName && combined.includes(targetName)) return true;
+  }
   return false;
 }
