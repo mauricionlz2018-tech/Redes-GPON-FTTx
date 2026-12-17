@@ -150,7 +150,48 @@ body.gpon-fullscreen-active .assistant-chatbot-widget {
   pointer-events: none !important;
 }
 
-body.gpon-fullscreen-active {
+body.gpon-fullscreen-active,
+html:has(body.gpon-fullscreen-active) {
   overflow: hidden !important;
+  overscroll-behavior: none !important;
 }
+
+body.gpon-fullscreen-active .leaflet-container {
+  border-radius: 0 !important;
+}
+
+/* Evitar que space-y-* / space-x-* de Tailwind agregue margin-top (franja superior sin sombrear) en modales y mapa expandido */
+.fixed.inset-0 {
+  margin: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  overscroll-behavior: contain;
+}
+
+/* Permitir scroll interno en formularios modales sin desplazar la interfaz principal detrás */
+.fixed.inset-0:not(.overflow-hidden) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fixed.inset-0:not(.overflow-hidden) > div:not(.flex-col) {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fixed.inset-0 * {
+  overscroll-behavior: contain;
+}
+
+html:has(.fixed.inset-0),
+body:has(.fixed.inset-0),
+html.gpon-modal-open,
+body.gpon-modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
 

@@ -402,7 +402,7 @@ export const AssistantChatbot: React.FC = () => {
 
       {/* Ventana Modal del Asistente */}
       {isOpen && (
-        <div className="fixed bottom-0 sm:bottom-6 right-0 sm:right-6 z-50 w-full sm:w-[460px] max-h-[90vh] h-[640px] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl shadow-2xl shadow-slate-950/40 overflow-hidden transition-colors animate-fadeIn font-sans">
+        <div className="fixed bottom-0 sm:bottom-6 right-0 sm:right-6 z-50 w-full sm:w-[460px] max-h-[90vh] h-[640px] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl shadow-2xl shadow-slate-950/40 overflow-hidden overscroll-contain transition-colors animate-fadeIn font-sans">
           {/* Cabecera */}
           <div className="bg-gradient-to-r from-sky-600 to-sky-700 p-3.5 text-white flex items-center justify-between shrink-0 shadow-sm">
             <div className="flex items-center gap-2.5">

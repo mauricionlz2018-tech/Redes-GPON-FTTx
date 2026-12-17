@@ -68,6 +68,25 @@ const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
 };
 
 export const App: React.FC = () => {
+  // Bloquear desplazamiento de la interfaz principal cuando cualquier formulario/modal (fixed inset-0) esté abierto
+  React.useEffect(() => {
+    const syncBodyScrollLock = () => {
+      const hasActiveOverlay = Boolean(document.querySelector('.fixed.inset-0'));
+      document.documentElement.classList.toggle('gpon-modal-open', hasActiveOverlay);
+      document.body.classList.toggle('gpon-modal-open', hasActiveOverlay);
+    };
+
+    syncBodyScrollLock();
+    const observer = new MutationObserver(syncBodyScrollLock);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+
+    return () => {
+      observer.disconnect();
+      document.documentElement.classList.remove('gpon-modal-open');
+      document.body.classList.remove('gpon-modal-open');
+    };
+  }, []);
+
   return (
     <LanguageProvider>
       <ThemeProvider>

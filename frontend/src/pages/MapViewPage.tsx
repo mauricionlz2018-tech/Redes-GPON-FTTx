@@ -1892,7 +1892,7 @@ const saveKnownServerIds = (key: string, ids: Set<string>) => {
       <div
         className={`transition-all duration-300 ${
           isMapExpanded
-            ? 'fixed inset-0 z-[9990] bg-slate-100 dark:bg-slate-950 w-screen h-screen overflow-hidden'
+            ? 'fixed inset-0 !m-0 z-[9990] bg-slate-100 dark:bg-slate-950 w-screen h-screen rounded-none overflow-hidden'
             : 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'
         }`}
       >
