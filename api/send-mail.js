@@ -61,26 +61,28 @@ function buildLockedHtmlTemplate(safeName, safeCode) {
     <tr><td align="center">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
         <tr>
-          <td style="background-color:#060f22;padding:0;line-height:0;font-size:0;">
-            <img src="${assetBaseUrl}/email-header-fiber.gif" alt="Topología Óptica GPON Telecom" width="540" style="display:block;width:100%;max-width:540px;height:auto;border:0;" />
-          </td>
-        </tr>
-        <tr>
-          <td style="background-color:#0a192f;padding:18px 28px 22px 28px;border-bottom:2px solid #0284c7;">
+          <td style="background-color:#ffffff;padding:18px 28px 14px 28px;border-bottom:1px solid #e0f2fe;">
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
               <tr>
-                <td width="62" valign="middle" style="padding-right:14px;">
-                  <div style="width:54px;height:54px;background-color:#ffffff;border-radius:10px;padding:3px;text-align:center;">
-                    <img src="${assetBaseUrl}/icon-192.png" alt="GPON Telecom" width="48" height="48" style="display:block;width:48px;height:48px;object-fit:contain;border-radius:8px;border:0;" />
-                  </div>
+                <td valign="middle" align="left">
+                  <img src="${assetBaseUrl}/email-logo-gpon.png" alt="GPON Telecom S.A. de C.V." width="138" style="display:block;width:138px;max-width:138px;height:auto;border:0;" />
                 </td>
-                <td valign="middle">
-                  <div style="font-size:10.5px;font-weight:700;color:#7dd3fc;text-transform:uppercase;letter-spacing:1.4px;margin-bottom:4px;">GPON TELECOM S.A. DE C.V.</div>
-                  <h1 style="margin:0;color:#ffffff;font-size:19px;font-weight:700;letter-spacing:-0.2px;line-height:1.25;">Restablecimiento de Contraseña</h1>
-                  <p style="margin:3px 0 0 0;color:#cbd5e1;font-size:12px;">Plataforma de Inventario y Mapeo Lógico FTTx</p>
+                <td valign="middle" align="right">
+                  <span style="display:inline-block;background-color:#f0f9ff;border:1px solid #bae6fd;color:#0284c7;font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:0.6px;text-transform:uppercase;">Seguridad FTTx</span>
                 </td>
               </tr>
             </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="background-color:#0284c7;padding:0;line-height:0;font-size:0;">
+            <img src="${assetBaseUrl}/email-header-fiber-v2.gif" alt="Topología Óptica GPON Telecom" width="540" style="display:block;width:100%;max-width:540px;height:auto;border:0;" />
+          </td>
+        </tr>
+        <tr>
+          <td style="background:linear-gradient(135deg,#0284c7 0%,#0369a1 100%);background-color:#0284c7;padding:16px 28px 20px 28px;">
+            <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:800;letter-spacing:-0.2px;line-height:1.25;">Restablecimiento de Contraseña</h1>
+            <p style="margin:4px 0 0 0;color:#e0f2fe;font-size:12.5px;">Plataforma de Inventario y Mapeo Lógico GPON / FTTx</p>
           </td>
         </tr>
         <tr>
