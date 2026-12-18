@@ -52,70 +52,134 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
   const fromUser = (process.env.SMTP_USER || '').trim();
   const fromAddress = process.env.SMTP_FROM || (fromUser ? `"GPON Telecom S.A. de C.V." <${fromUser}>` : 'no-reply@gpon-telecom.local');
 
-  const htmlContent = `
-<!DOCTYPE html>
+  const safeUserName = String(userName || 'Usuario')
+    .slice(0, 60)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  const digits = String(resetCode || '000000').trim().slice(0, 6).split('');
+  const assetBaseUrl = (process.env.PUBLIC_ASSET_URL || 'https://redes-gpon-ft-txs.vercel.app').replace(/\/+$/, '');
+  const digitCellsHtml = digits
+    .map(
+      (d) => `
+                        <td style="padding: 0 4px;">
+                          <div style="width: 44px; height: 54px; line-height: 54px; background-color: #ffffff; border: 1.5px solid #7dd3fc; border-bottom: 3px solid #0284c7; border-radius: 10px; font-size: 26px; font-weight: 800; color: #0f172a; text-align: center; font-family: 'Consolas', 'Courier New', monospace; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.08);">
+                            ${d}
+                          </div>
+                        </td>`
+    )
+    .join('');
+
+  const htmlContent = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Código de Seguridad - GPON Telecom</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 32px 12px;">
+<body style="margin: 0; padding: 0; background-color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #e2e8f0; padding: 32px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" style="max-width: 540px; background-color: #ffffff; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-          
-          <!-- Encabezado Institucional -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #cbd5e1; box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.14);">
+
+          <!-- Banner Superior Animado de Fibra Óptica (Pulsos Fotónicos OLT -> ODF -> Splitter -> NAP) -->
           <tr>
-            <td style="background-color: #0f172a; padding: 24px 28px; border-bottom: 3px solid #0284c7;">
-              <div style="font-size: 11px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px;">
-                GPON TELECOM S.A. DE C.V.
-              </div>
-              <h1 style="margin: 0; color: #ffffff; font-size: 19px; font-weight: 700; letter-spacing: -0.3px;">
-                Restablecimiento de Credencial de Acceso
-              </h1>
-              <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 12px;">
-                Mapeo GPON / FTTx • San José del Rincón, Estado de México
-              </p>
+            <td style="background-color: #060f22; padding: 0; line-height: 0; font-size: 0;">
+              <img src="${assetBaseUrl}/email-header-fiber.gif" alt="Topología Óptica GPON Telecom" width="560" style="display: block; width: 100%; max-width: 560px; height: auto; border: 0;" />
             </td>
           </tr>
 
-          <!-- Contenido -->
+          <!-- Cabecera Institucional con Logotipo Oficial -->
           <tr>
-            <td style="padding: 28px 28px 20px 28px;">
-              <p style="margin: 0 0 14px 0; color: #0f172a; font-size: 14px; font-weight: 600;">
-                Estimado(a) ${userName},
+            <td style="background: linear-gradient(180deg, #0a192f 0%, #0f172a 100%); background-color: #0a192f; padding: 18px 28px 22px 28px; border-bottom: 3px solid #0284c7;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td width="64" valign="middle" style="padding-right: 16px;">
+                    <div style="width: 58px; height: 58px; background-color: #ffffff; border-radius: 12px; padding: 3px; text-align: center; border: 1px solid #38bdf8;">
+                      <img src="${assetBaseUrl}/icon-192.png" alt="GPON Telecom" width="52" height="52" style="display: block; width: 52px; height: 52px; object-fit: contain; border-radius: 9px; border: 0;" />
+                    </div>
+                  </td>
+                  <td valign="middle">
+                    <div style="display: inline-block; background-color: #0c2d48; border: 1px solid #0284c7; border-radius: 999px; padding: 3px 10px; font-size: 10px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 6px;">
+                      SEGURIDAD NOC &bull; RED FTTX
+                    </div>
+                    <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; line-height: 1.25;">
+                      Restablecimiento de Credencial
+                    </h1>
+                    <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 12px;">
+                      GPON Telecom S.A. de C.V. &bull; Inventario y Mapeo Lógico
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Cuerpo Principal -->
+          <tr>
+            <td style="padding: 28px 28px 22px 28px;">
+              <p style="margin: 0 0 10px 0; color: #0f172a; font-size: 15px; font-weight: 700;">
+                Estimado(a) ${safeUserName},
               </p>
-              <p style="margin: 0 0 20px 0; color: #475569; font-size: 13px; line-height: 1.6;">
-                Has solicitado restablecer tu contraseña para ingresar a la plataforma de monitoreo y mapeo de red de <strong>GPON Telecom</strong>. Introduce el siguiente código de seguridad en el formulario del sistema:
+              <p style="margin: 0 0 22px 0; color: #475569; font-size: 13.5px; line-height: 1.65;">
+                Recibimos una solicitud para restablecer tu clave de acceso en la plataforma operativa de <strong>GPON Telecom</strong>. Ingresa el siguiente código criptográfico de verificación en tu ventana activa:
               </p>
 
-              <!-- Tarjeta de Código con Monospace limpio -->
-              <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 20px; text-align: center; margin: 20px 0;">
-                <div style="font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">
-                  Código de Verificación (PIN)
+              <!-- Bóveda Visual de 6 Dígitos -->
+              <div style="background: linear-gradient(180deg, #f0f9ff 0%, #f8fafc 100%); background-color: #f0f9ff; border: 1px solid #bae6fd; border-radius: 14px; padding: 22px 14px; text-align: center; margin: 0 0 22px 0;">
+                <div style="font-size: 11px; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 1.4px; margin-bottom: 14px;">
+                  Código PIN de Verificación
                 </div>
-                <div style="font-size: 32px; font-weight: 800; letter-spacing: 10px; color: #0f172a; margin: 8px 0; font-family: 'Consolas', 'Courier New', monospace;">
-                  ${resetCode}
+
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
+                  <tr>
+                    ${digitCellsHtml}
+                  </tr>
+                </table>
+
+                <div style="margin-top: 14px; font-size: 12px; color: #475569;">
+                  Copia rápida: <span style="font-family: 'Consolas', 'Courier New', monospace; font-weight: 800; color: #0f172a; background-color: #e0f2fe; padding: 2px 8px; border-radius: 5px; letter-spacing: 1.5px;">${resetCode}</span>
                 </div>
-                <div style="font-size: 12px; color: #dc2626; font-weight: 600; margin-top: 8px;">
-                  ⏱ Este código tiene una vigencia estricta de 3 minutos
+
+                <div style="margin-top: 12px;">
+                  <span style="display: inline-block; background-color: #fef2f2; border: 1px solid #fecaca; color: #dc2626; font-size: 11.5px; font-weight: 700; padding: 4px 12px; border-radius: 999px;">
+                    Vigencia estricta: 3 minutos (180 segundos)
+                  </span>
                 </div>
               </div>
 
               ${resetLink ? `
-              <div style="text-align: center; margin: 20px 0;">
-                <a href="${resetLink}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 10px 24px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block;">
+              <div style="text-align: center; margin: 18px 0;">
+                <a href="${resetLink}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 11px 26px; border-radius: 8px; font-size: 13px; font-weight: 700; display: inline-block;">
                   Restablecer Contraseña
                 </a>
               </div>
               ` : ''}
 
-              <!-- Nota de seguridad -->
-              <div style="background-color: #fffbeb; border: 1px solid #fef3c7; border-left: 3px solid #d97706; padding: 12px 14px; border-radius: 4px; margin-top: 24px;">
-                <p style="margin: 0; color: #92400e; font-size: 11px; line-height: 1.5;">
-                  <strong>Aviso de seguridad:</strong> Si no reconoces esta operación o no solicitaste este código, ningún cambio se realizará sin esta clave. Puedes desestimar este mensaje de forma segura.
+              <!-- Guía Rápida en 3 Pasos -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 20px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                <tr>
+                  <td width="33%" valign="top" style="padding: 12px 10px; text-align: center; border-right: 1px solid #e2e8f0;">
+                    <div style="font-size: 11px; font-weight: 800; color: #0284c7; margin-bottom: 3px;">PASO 1</div>
+                    <div style="font-size: 11.5px; color: #334155; font-weight: 600;">Copia los 6 dígitos</div>
+                  </td>
+                  <td width="34%" valign="top" style="padding: 12px 10px; text-align: center; border-right: 1px solid #e2e8f0;">
+                    <div style="font-size: 11px; font-weight: 800; color: #0284c7; margin-bottom: 3px;">PASO 2</div>
+                    <div style="font-size: 11.5px; color: #334155; font-weight: 600;">Valida en el portal</div>
+                  </td>
+                  <td width="33%" valign="top" style="padding: 12px 10px; text-align: center;">
+                    <div style="font-size: 11px; font-weight: 800; color: #10b981; margin-bottom: 3px;">PASO 3</div>
+                    <div style="font-size: 11.5px; color: #334155; font-weight: 600;">Define nueva clave</div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Aviso de Seguridad -->
+              <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; padding: 12px 14px; border-radius: 8px;">
+                <p style="margin: 0; color: #92400e; font-size: 11.5px; line-height: 1.55;">
+                  <strong>Protocolo de Seguridad:</strong> El personal de NOC o Soporte Técnico nunca te solicitará este código. Si tú no iniciaste esta recuperación, tu cuenta permanece protegida y puedes descartar este correo.
                 </p>
               </div>
             </td>
@@ -123,12 +187,12 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
 
           <!-- Pie Institucional -->
           <tr>
-            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 28px; text-align: center;">
-              <p style="margin: 0; color: #64748b; font-size: 11px;">
-                © 2026 GPON TELECOM S.A. DE C.V. • Departamento de Soporte Técnico y Auditoría
+            <td style="background-color: #0f172a; padding: 18px 28px; text-align: center; border-top: 1px solid #1e293b;">
+              <p style="margin: 0; color: #e2e8f0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px;">
+                GPON TELECOM S.A. DE C.V. &bull; ISP ESTADO DE MÉXICO
               </p>
-              <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 10px;">
-                San José del Rincón, Estado de México
+              <p style="margin: 5px 0 0 0; color: #94a3b8; font-size: 10.5px;">
+                San José del Rincón, Edo. Méx. &bull; Gestión de Planta Externa GPON / FTTx (ITU-T G.984)
               </p>
             </td>
           </tr>
@@ -138,8 +202,7 @@ export async function sendPasswordRecoveryEmail(options: SendRecoveryEmailOption
     </tr>
   </table>
 </body>
-</html>
-`;
+</html>`;
 
   const smtpUser = (process.env.SMTP_USER || '').trim();
   const smtpPass = (process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
